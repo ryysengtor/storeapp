@@ -47,6 +47,19 @@ export async function PUT(request: Request) {
       'themeAccentColor',
       'telegramBotToken',
       'telegramChatId',
+      // SMTP Settings
+      'mailScheme',
+      'mailMailer',
+      'mailHost',
+      'mailPort',
+      'mailUsername',
+      'mailPassword',
+      'mailFromAddress',
+      'mailFromName',
+      // Music Settings
+      'musicUrl',
+      'musicEnabled',
+      'musicAutoplay',
     ]
 
     const updates = Object.entries(body).filter(([key]) => validKeys.includes(key))

@@ -32,6 +32,8 @@ import {
   CheckCircle,
   Download,
   Monitor,
+  Megaphone,
+  Clock,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -43,7 +45,7 @@ function formatPrice(price: number): string {
   }).format(price)
 }
 
-type AdminTab = 'products' | 'categories' | 'badges' | 'payment' | 'orders' | 'banners' | 'theme' | 'settings'
+type AdminTab = 'products' | 'categories' | 'badges' | 'payment' | 'orders' | 'banners' | 'popup' | 'theme' | 'settings'
 
 export default function AdminPanel() {
   const { setCurrentView, setAdminToken, adminToken } = useStore()
@@ -61,6 +63,7 @@ export default function AdminPanel() {
     { id: 'payment', label: 'Pembayaran', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'orders', label: 'Pesanan', icon: <ShoppingCart className="w-4 h-4" /> },
     { id: 'banners', label: 'Banner', icon: <ImagePlus className="w-4 h-4" /> },
+    { id: 'popup', label: 'Popup Iklan', icon: <Megaphone className="w-4 h-4" /> },
     { id: 'theme', label: 'Tema', icon: <Palette className="w-4 h-4" /> },
     { id: 'settings', label: 'Pengaturan', icon: <Settings className="w-4 h-4" /> },
   ]
@@ -99,6 +102,7 @@ export default function AdminPanel() {
       {activeTab === 'payment' && <PaymentMethodsTab />}
       {activeTab === 'orders' && <OrdersTab />}
       {activeTab === 'banners' && <BannersTab />}
+      {activeTab === 'popup' && <PopupTab />}
       {activeTab === 'theme' && <ThemeTab />}
       {activeTab === 'settings' && <SettingsTab />}
     </div>
@@ -1386,6 +1390,250 @@ function SettingsTab() {
           {saved ? (<><CheckCircle className="w-5 h-5" /> Tersimpan!</>) : isSaving ? (<><div className="w-5 h-5 border-3 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" /> Menyimpan...</>) : (<><Save className="w-5 h-5" /> Simpan Pengaturan</>)}
         </button>
         <button onClick={handleSeed} className="neu-btn-outline px-6 py-3 text-sm flex items-center gap-2">🌱 Reset & Seed Data</button>
+      </div>
+    </div>
+  )
+}
+
+// ============= POPUP IKLAN TAB =============
+function PopupTab() {
+  const [popups, setPopups] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    imageUrl: '',
+    link: '',
+    enabled: false,
+    delay: 2000,
+  })
+
+  const fetchPopups = async () => {
+    try {
+      const res = await fetch('/api/popup')
+      if (res.ok) {
+        const data = await res.json()
+        setPopups(data)
+      }
+    } catch (error) {
+      console.error('Failed to fetch popups:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchPopups()
+  }, [])
+
+  const resetForm = () => {
+    setFormData({ title: '', description: '', imageUrl: '', link: '', enabled: false, delay: 2000 })
+    setEditingId(null)
+    setShowForm(false)
+  }
+
+  const handleEdit = (popup: any) => {
+    setFormData({
+      title: popup.title,
+      description: popup.description || '',
+      imageUrl: popup.imageUrl || '',
+      link: popup.link || '',
+      enabled: popup.enabled,
+      delay: popup.delay || 2000,
+    })
+    setEditingId(popup.id)
+    setShowForm(true)
+  }
+
+  const handleSave = async () => {
+    if (!formData.title) return
+    try {
+      const url = editingId ? `/api/popup/${editingId}` : '/api/popup'
+      const res = await fetch(url, {
+        method: editingId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formData.title,
+          description: formData.description || null,
+          imageUrl: formData.imageUrl || null,
+          link: formData.link || null,
+          enabled: formData.enabled,
+          delay: formData.delay,
+        }),
+      })
+      if (res.ok) {
+        await fetchPopups()
+        resetForm()
+      }
+    } catch (error) {
+      console.error('Failed to save popup:', error)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Yakin ingin menghapus popup ini?')) return
+    try {
+      await fetch(`/api/popup/${id}`, { method: 'DELETE' })
+      await fetchPopups()
+    } catch (error) {
+      console.error('Failed to delete popup:', error)
+    }
+  }
+
+  const handleToggleEnabled = async (popup: any) => {
+    try {
+      if (!popup.enabled) {
+        for (const p of popups) {
+          if (p.enabled && p.id !== popup.id) {
+            await fetch(`/api/popup/${p.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: false }),
+            })
+          }
+        }
+      }
+      await fetch(`/api/popup/${popup.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !popup.enabled }),
+      })
+      await fetchPopups()
+    } catch (error) {
+      console.error('Failed to toggle popup:', error)
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h3 className="font-black text-lg">📢 Popup Iklan</h3>
+          <p className="text-sm font-bold text-muted-foreground">Atur popup promosi yang muncul di halaman utama</p>
+        </div>
+        <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-btn px-4 py-2.5 text-sm flex items-center gap-2">
+          <Plus className="w-4 h-4" /> Tambah Popup
+        </button>
+      </div>
+
+      <div className="neu-card-static p-4 mb-5 bg-neu-yellow/10">
+        <div className="flex items-start gap-3">
+          <Megaphone className="w-5 h-5 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-black text-sm">Cara Kerja Popup Iklan</p>
+            <p className="text-xs text-muted-foreground font-semibold mt-1">
+              Popup akan otomatis muncul saat user pertama kali membuka website. Hanya satu popup yang bisa aktif dalam satu waktu. Popup tidak akan muncul lagi pada kunjungan berikutnya dalam sesi yang sama.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {showForm && (
+        <div className="neu-card-static p-5 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-black text-lg">{editingId ? '✏️ Edit Popup' : '➕ Tambah Popup'}</h3>
+            <button onClick={resetForm} className="p-1"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-black mb-1.5 block">Judul Popup *</label>
+              <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="🔥 Promo Spesial! Diskon 50%" />
+            </div>
+            <div>
+              <label className="text-sm font-black mb-1.5 block">Deskripsi</label>
+              <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[80px] resize-y" placeholder="Dapatkan diskon spesial untuk pembelian pertama..." />
+            </div>
+            <div>
+              <label className="text-sm font-black mb-1.5 flex items-center gap-2"><ImageIcon className="w-4 h-4" /> Gambar Popup</label>
+              <div className="flex gap-3 items-start">
+                <div className="flex-1">
+                  <input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/popup-image.png" />
+                  <p className="text-[10px] font-bold text-muted-foreground mt-1">URL gambar atau upload file</p>
+                </div>
+                <label className="neu-btn px-3 py-2.5 text-xs flex items-center gap-2 cursor-pointer shrink-0"><Upload className="w-3.5 h-3.5" /> Upload<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} /></label>
+              </div>
+              {formData.imageUrl && (
+                <div className="mt-3 flex items-start gap-3">
+                  <div className="w-20 h-20 rounded-xl border-3 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-100"><img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} /></div>
+                  <div className="flex-1 min-w-0"><p className="text-xs font-bold text-muted-foreground truncate">{formData.imageUrl}</p><button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs font-bold text-red-500 hover:underline mt-1">Hapus gambar</button></div>
+                </div>
+              )}
+            </div>
+            <div>
+              <label className="text-sm font-black mb-1.5 block">Link Tujuan (opsional)</label>
+              <input type="text" value={formData.link} onChange={(e) => setFormData({ ...formData, link: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/promo" />
+              <p className="text-[10px] font-bold text-muted-foreground mt-1">User akan diarahkan ke link ini saat klik tombol popup</p>
+            </div>
+            <div>
+              <label className="text-sm font-black mb-1.5 flex items-center gap-2"><Clock className="w-4 h-4" /> Delay Tampil (ms)</label>
+              <input type="number" value={formData.delay} onChange={(e) => setFormData({ ...formData, delay: parseInt(e.target.value) || 2000 })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="2000" min={0} step={500} />
+              <p className="text-[10px] font-bold text-muted-foreground mt-1">Waktu tunggu sebelum popup muncul (milidetik). 2000ms = 2 detik</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setFormData({ ...formData, enabled: !formData.enabled })} className={`flex items-center gap-2 px-4 py-2.5 border-3 rounded-xl text-sm font-bold transition-all ${formData.enabled ? 'bg-neu-green border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a]' : 'bg-white border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] opacity-60'}`}>
+                {formData.enabled ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                {formData.enabled ? 'Aktif' : 'Nonaktif'}
+              </button>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button onClick={handleSave} className="neu-btn-green px-6 py-2.5 flex items-center gap-2"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
+              <button onClick={resetForm} className="neu-btn-outline px-6 py-2.5">Batal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {loading ? (
+          <div className="neu-card-static p-8 text-center">
+            <div className="w-6 h-6 border-3 border-[#1a1a1a] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="font-bold text-sm mt-3 text-muted-foreground">Memuat popup...</p>
+          </div>
+        ) : popups.length === 0 ? (
+          <div className="neu-card-static p-8 text-center">
+            <p className="text-4xl mb-3">📢</p>
+            <p className="font-black text-lg">Belum Ada Popup Iklan</p>
+            <p className="text-sm text-muted-foreground font-semibold mt-1">Buat popup promosi pertama Anda</p>
+          </div>
+        ) : (
+          popups.map((popup) => (
+            <div key={popup.id} className="neu-card-static p-4">
+              <div className="flex items-start gap-4">
+                <div className="w-16 h-16 rounded-xl border-3 border-[#1a1a1a] shrink-0 overflow-hidden bg-gray-100">
+                  {popup.imageUrl ? (
+                    <img src={popup.imageUrl} alt={popup.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-2xl">📢</div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-black truncate">{popup.title}</p>
+                    <span className={`neu-badge text-[10px] ${popup.enabled ? 'bg-neu-green text-[#1a1a1a]' : 'bg-gray-200 text-gray-500'}`}>
+                      {popup.enabled ? '✅ Aktif' : '⏸️ Nonaktif'}
+                    </span>
+                  </div>
+                  {popup.description && (
+                    <p className="text-xs text-muted-foreground font-semibold mt-1 line-clamp-2">{popup.description}</p>
+                  )}
+                  <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground font-semibold">
+                    <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {popup.delay}ms</span>
+                    {popup.link && <span className="flex items-center gap-1"><Globe className="w-3 h-3" /> {popup.link.length > 30 ? popup.link.substring(0, 30) + '...' : popup.link}</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button onClick={() => handleToggleEnabled(popup)} className={`p-2 rounded-lg transition-colors ${popup.enabled ? 'hover:bg-red-50 text-red-500' : 'hover:bg-neu-green/20 text-neu-green'}`} title={popup.enabled ? 'Nonaktifkan' : 'Aktifkan'}>
+                    {popup.enabled ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                  </button>
+                  <button onClick={() => handleEdit(popup)} className="p-2 hover:bg-neu-yellow rounded-lg transition-colors"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => handleDelete(popup.id)} className="p-2 hover:bg-red-100 text-red-500 rounded-lg transition-colors"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   )

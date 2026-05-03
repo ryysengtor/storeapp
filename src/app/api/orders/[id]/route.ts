@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { sendTelegramNotification } from '@/lib/telegram'
+import { sendOrderSuccessEmail } from '@/lib/email'
 
 export async function PUT(
   request: Request,
@@ -139,6 +140,36 @@ export async function PUT(
           productImageUrl: product.imageUrl || null,
           orderId: existing.id,
         }).catch((err) => console.error('Telegram notification failed:', err))
+      }
+
+      // Send email notification when order is ACC'd (status = success)
+      if (status === 'success' && existing.customerEmail) {
+        const product = await db.product.findUnique({
+          where: { id: existing.productId },
+        })
+        const variant = await db.variant.findUnique({
+          where: { id: existing.variantId },
+        })
+
+        if (product && variant) {
+          sendOrderSuccessEmail({
+            customerName: existing.customerName,
+            customerEmail: existing.customerEmail,
+            customerPhone: existing.customerPhone,
+            transactionCode: existing.transactionCode,
+            productName: product.name,
+            productType: product.type,
+            variantName: variant.name,
+            paymentMethod: existing.paymentMethod,
+            totalPrice: variant.price,
+            status: 'success',
+            orderTime: order.updatedAt.toISOString(),
+            accountEmail: (updateData.accountEmail as string) || existing.accountEmail || null,
+            accountPassword: (updateData.accountPassword as string) || existing.accountPassword || null,
+            accountInfo: (updateData.accountInfo as string) || existing.accountInfo || null,
+            downloadLink: (updateData.downloadLink as string) || existing.downloadLink || null,
+          }).catch((err) => console.error('Email notification failed:', err))
+        }
       }
     }
 

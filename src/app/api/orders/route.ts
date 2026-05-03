@@ -38,8 +38,6 @@ export async function GET() {
           ...order,
           product,
           variant,
-          // Account delivery info is already on the order model
-          // (accountEmail, accountPassword, accountInfo, downloadLink)
         }
       })
     )
@@ -57,7 +55,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { customerName, customerPhone, paymentMethod, productId, variantId, userId } = body
+    const { customerName, customerEmail, customerPhone, paymentMethod, productId, variantId, userId } = body
 
     if (!customerName || !customerPhone || !paymentMethod || !productId || !variantId) {
       return NextResponse.json(
@@ -106,6 +104,7 @@ export async function POST(request: Request) {
       data: {
         transactionCode,
         customerName,
+        customerEmail: customerEmail || null,
         customerPhone,
         paymentMethod,
         productId,

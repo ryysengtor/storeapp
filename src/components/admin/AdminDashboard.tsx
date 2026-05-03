@@ -54,6 +54,9 @@ import {
   Terminal,
   MessageSquare,
   Zap,
+  Music,
+  Megaphone,
+  Bell,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -79,6 +82,7 @@ type AdminTab =
   | 'account-stock'
   | 'users'
   | 'telegram'
+  | 'smtp'
 
 interface AdminDashboardProps {
   onLogout: () => void
@@ -98,6 +102,7 @@ const sidebarItems: { id: AdminTab; label: string; icon: React.ElementType; colo
   { id: 'account-stock', label: 'Stok Akun', icon: KeyRound, color: '#FFE156' },
   { id: 'users', label: 'Pengguna', icon: Users, color: '#6CB4EE' },
   { id: 'telegram', label: 'Telegram', icon: Send, color: '#FF6B9D' },
+  { id: 'smtp', label: 'Email & SMTP', icon: Mail, color: '#6CB4EE' },
 ]
 
 export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
@@ -229,6 +234,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
           {activeTab === 'account-stock' && <AccountStockTab />}
           {activeTab === 'users' && <UsersTab />}
           {activeTab === 'telegram' && <TelegramTab />}
+          {activeTab === 'smtp' && <SmtpTab />}
         </main>
       </div>
     </div>
@@ -679,6 +685,12 @@ function OrdersTab() {
                         <Smartphone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                         <span className="text-gray-700">{order.customerPhone}</span>
                       </div>
+                      {order.customerEmail && (
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <span className="text-gray-700">{order.customerEmail}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                         <CreditCard className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                         <span className="text-gray-700">{order.paymentMethod}</span>
@@ -1703,9 +1715,24 @@ function BannersTab() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState({ imageUrl: '', title: '', link: '', order: 0, enabled: true })
 
-  useEffect(() => { fetchBanners() }, [])
+  // Popup state
+  const [popups, setPopups] = useState<any[]>([])
+  const [showPopupForm, setShowPopupForm] = useState(false)
+  const [editingPopupId, setEditingPopupId] = useState<string | null>(null)
+  const [popupForm, setPopupForm] = useState({ title: '', description: '', imageUrl: '', link: '', enabled: true, delay: 2000 })
+
+  const fetchPopups = async () => {
+    try {
+      const res = await fetch('/api/popup')
+      if (res.ok) { const data = await res.json(); setPopups(data) }
+    } catch (error) { console.error('Failed to fetch popups:', error) }
+  }
+
+  useEffect(() => { fetchBanners(); fetchPopups(); }, []) // eslint-disable-line react-hooks/set-state-in-effect
 
   const resetForm = () => { setFormData({ imageUrl: '', title: '', link: '', order: 0, enabled: true }); setEditingId(null); setShowForm(false) }
+
+  const resetPopupForm = () => { setPopupForm({ title: '', description: '', imageUrl: '', link: '', enabled: true, delay: 2000 }); setEditingPopupId(null); setShowPopupForm(false) }
 
   const handleEdit = (banner: any) => {
     setFormData({ imageUrl: banner.imageUrl, title: banner.title || '', link: banner.link || '', order: banner.order, enabled: banner.enabled })
@@ -1737,92 +1764,241 @@ function BannersTab() {
     } catch (error) { console.error('Failed to toggle banner:', error) }
   }
 
+  // Popup handlers
+  const handleEditPopup = (popup: any) => {
+    setPopupForm({
+      title: popup.title || '', description: popup.description || '', imageUrl: popup.imageUrl || '',
+      link: popup.link || '', enabled: popup.enabled, delay: popup.delay || 2000,
+    })
+    setEditingPopupId(popup.id); setShowPopupForm(true)
+  }
+
+  const handleSavePopup = async () => {
+    if (!popupForm.title) return
+    try {
+      const url = editingPopupId ? `/api/popup/${editingPopupId}` : '/api/popup'
+      const res = await fetch(url, {
+        method: editingPopupId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: popupForm.title, description: popupForm.description || null,
+          imageUrl: popupForm.imageUrl || null, link: popupForm.link || null,
+          enabled: popupForm.enabled, delay: popupForm.delay,
+        }),
+      })
+      if (res.ok) { await fetchPopups(); resetPopupForm() }
+    } catch (error) { console.error('Failed to save popup:', error) }
+  }
+
+  const handleDeletePopup = async (id: string) => {
+    if (!confirm('Yakin ingin menghapus popup ini?')) return
+    try { await fetch(`/api/popup/${id}`, { method: 'DELETE' }); await fetchPopups() } catch (error) { console.error('Failed to delete popup:', error) }
+  }
+
+  const togglePopupEnabled = async (popup: any) => {
+    try {
+      await fetch(`/api/popup/${popup.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !popup.enabled }) })
+      await fetchPopups()
+    } catch (error) { console.error('Failed to toggle popup:', error) }
+  }
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
-        <p className="text-sm text-gray-500">{banners.length} banner</p>
-        <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-admin-btn-primary">
-          <Plus className="w-4 h-4" /> Tambah Banner
-        </button>
+    <div className="space-y-6">
+      {/* Banner Section */}
+      <div>
+        <div className="flex items-center justify-between mb-5">
+          <p className="text-sm text-gray-500">{banners.length} banner</p>
+          <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-admin-btn-primary">
+            <Plus className="w-4 h-4" /> Tambah Banner
+          </button>
+        </div>
+
+        {showForm && (
+          <div className="neu-admin-card p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Banner' : 'Tambah Banner'}</h3>
+              <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Gambar Banner *</label>
+                <div className="flex gap-3 items-start">
+                  <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-admin-input" placeholder="https://example.com/banner.png" /></div>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
+                    <Upload className="w-4 h-4" /> Upload
+                    <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload') } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} />
+                  </label>
+                </div>
+                {formData.imageUrl && (
+                  <div className="mt-3">
+                    <img src={formData.imageUrl} alt="Preview" className="w-full max-h-32 object-cover rounded-lg border-2 border-[#1a1a1a]" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    <button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs text-red-500 hover:underline mt-1">Hapus gambar</button>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Judul (opsional)</label>
+                  <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="neu-admin-input" placeholder="PROMO BESAR!" />
+                </div>
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Link (opsional)</label>
+                  <input type="text" value={formData.link} onChange={(e) => setFormData({ ...formData, link: e.target.value })} className="neu-admin-input" placeholder="https://example.com" />
+                </div>
+              </div>
+              <div className="w-32">
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Urutan</label>
+                <input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="neu-admin-input" min={0} />
+              </div>
+              <div className="flex gap-3">
+                <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
+                <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {banners.length === 0 ? (
+            <div className="neu-admin-card p-12 text-center">
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><ImagePlus className="w-8 h-8 text-gray-400" /></div>
+              <p className="text-base font-black text-[#1a1a1a]">Belum Ada Banner</p>
+            </div>
+          ) : (
+            banners.map((banner) => (
+              <div key={banner.id} className="neu-admin-card p-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-24 h-14 rounded-lg border-2 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-50">
+                    <img src={banner.imageUrl} alt={banner.title || 'Banner'} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-gray-900 truncate">{banner.title || 'Tanpa judul'}</p>
+                      {!banner.enabled && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Nonaktif</span>}
+                    </div>
+                    {banner.link && <p className="text-xs text-gray-400 truncate mt-0.5">🔗 {banner.link}</p>}
+                    <p className="text-xs text-gray-400 mt-0.5">Urutan: {banner.order}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button onClick={() => toggleEnabled(banner)} title={banner.enabled ? 'Nonaktifkan' : 'Aktifkan'}>
+                      {banner.enabled ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
+                    </button>
+                    <button onClick={() => handleEdit(banner)} className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-500" /></button>
+                    <button onClick={() => handleDelete(banner.id)} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4 text-red-400" /></button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
-      {showForm && (
-        <div className="neu-admin-card p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Banner' : 'Tambah Banner'}</h3>
-            <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Gambar Banner *</label>
-              <div className="flex gap-3 items-start">
-                <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-admin-input" placeholder="https://example.com/banner.png" /></div>
-                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
-                  <Upload className="w-4 h-4" /> Upload
-                  <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload') } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} />
-                </label>
-              </div>
-              {formData.imageUrl && (
-                <div className="mt-3">
-                  <img src={formData.imageUrl} alt="Preview" className="w-full max-h-32 object-cover rounded-lg border-2 border-[#1a1a1a]" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                  <button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs text-red-500 hover:underline mt-1">Hapus gambar</button>
-                </div>
-              )}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Judul (opsional)</label>
-                <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="neu-admin-input" placeholder="PROMO BESAR!" />
-              </div>
-              <div>
-                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Link (opsional)</label>
-                <input type="text" value={formData.link} onChange={(e) => setFormData({ ...formData, link: e.target.value })} className="neu-admin-input" placeholder="https://example.com" />
-              </div>
-            </div>
-            <div className="w-32">
-              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Urutan</label>
-              <input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="neu-admin-input" min={0} />
-            </div>
-            <div className="flex gap-3">
-              <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
-              <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
-            </div>
-          </div>
+      {/* Popup Iklan Section */}
+      <div className="border-t-3 border-[#1a1a1a] pt-6">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-black text-[#1a1a1a] flex items-center gap-2">
+            <Megaphone className="w-5 h-5" />
+            📢 Popup Iklan / Promosi
+          </h3>
+          <button onClick={() => { resetPopupForm(); setShowPopupForm(true) }} className="neu-admin-btn-primary">
+            <Plus className="w-4 h-4" /> Tambah Popup
+          </button>
         </div>
-      )}
 
-      <div className="space-y-3">
-        {banners.length === 0 ? (
-          <div className="neu-admin-card p-12 text-center">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><ImagePlus className="w-8 h-8 text-gray-400" /></div>
-            <p className="text-base font-black text-[#1a1a1a]">Belum Ada Banner</p>
-          </div>
-        ) : (
-          banners.map((banner) => (
-            <div key={banner.id} className="neu-admin-card p-4">
-              <div className="flex items-start gap-4">
-                <div className="w-24 h-14 rounded-lg border-2 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-50">
-                  <img src={banner.imageUrl} alt={banner.title || 'Banner'} className="w-full h-full object-cover" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-medium text-gray-900 truncate">{banner.title || 'Tanpa judul'}</p>
-                    {!banner.enabled && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Nonaktif</span>}
+        {showPopupForm && (
+          <div className="neu-admin-card p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-black text-[#1a1a1a]">{editingPopupId ? 'Edit Popup' : 'Tambah Popup'}</h3>
+              <button onClick={resetPopupForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Judul Popup *</label>
+                <input type="text" value={popupForm.title} onChange={(e) => setPopupForm({ ...popupForm, title: e.target.value })} className="neu-admin-input" placeholder="PROMO SPESIAL!" />
+              </div>
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Deskripsi</label>
+                <textarea value={popupForm.description} onChange={(e) => setPopupForm({ ...popupForm, description: e.target.value })} className="neu-admin-input min-h-[60px] resize-y" placeholder="Deskripsi promo..." />
+              </div>
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Gambar Popup</label>
+                <div className="flex gap-3 items-start">
+                  <div className="flex-1">
+                    <input type="text" value={popupForm.imageUrl} onChange={(e) => setPopupForm({ ...popupForm, imageUrl: e.target.value })} className="neu-admin-input" placeholder="https://example.com/popup.png" />
                   </div>
-                  {banner.link && <p className="text-xs text-gray-400 truncate mt-0.5">🔗 {banner.link}</p>}
-                  <p className="text-xs text-gray-400 mt-0.5">Urutan: {banner.order}</p>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
+                    <Upload className="w-4 h-4" /> Upload
+                    <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setPopupForm({ ...popupForm, imageUrl: data.url }) } else { alert('Gagal upload') } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} />
+                  </label>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button onClick={() => toggleEnabled(banner)} title={banner.enabled ? 'Nonaktifkan' : 'Aktifkan'}>
-                    {banner.enabled ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
-                  </button>
-                  <button onClick={() => handleEdit(banner)} className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-500" /></button>
-                  <button onClick={() => handleDelete(banner.id)} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4 text-red-400" /></button>
+                {popupForm.imageUrl && (
+                  <div className="mt-3">
+                    <img src={popupForm.imageUrl} alt="Preview" className="w-full max-h-32 object-cover rounded-lg border-2 border-[#1a1a1a]" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    <button onClick={() => setPopupForm({ ...popupForm, imageUrl: '' })} className="text-xs text-red-500 hover:underline mt-1">Hapus gambar</button>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Link (opsional)</label>
+                  <input type="text" value={popupForm.link} onChange={(e) => setPopupForm({ ...popupForm, link: e.target.value })} className="neu-admin-input" placeholder="https://example.com" />
+                </div>
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Delay (ms)</label>
+                  <input type="number" value={popupForm.delay} onChange={(e) => setPopupForm({ ...popupForm, delay: parseInt(e.target.value) || 2000 })} className="neu-admin-input" placeholder="2000" min={0} />
+                  <p className="text-xs text-gray-500 mt-1 font-semibold">Jeda sebelum popup muncul (dalam milidetik)</p>
                 </div>
               </div>
+              <div className="flex gap-3">
+                <button onClick={handleSavePopup} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingPopupId ? 'Update' : 'Simpan'}</button>
+                <button onClick={resetPopupForm} className="neu-admin-btn-cancel">Batal</button>
+              </div>
             </div>
-          ))
+          </div>
         )}
+
+        <div className="space-y-3">
+          {popups.length === 0 ? (
+            <div className="neu-admin-card p-12 text-center">
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><Megaphone className="w-8 h-8 text-gray-400" /></div>
+              <p className="text-base font-black text-[#1a1a1a]">Belum Ada Popup Iklan</p>
+              <p className="text-sm text-gray-500 mt-1">Tambahkan popup promosi untuk menarik perhatian pengunjung</p>
+            </div>
+          ) : (
+            popups.map((popup) => (
+              <div key={popup.id} className="neu-admin-card p-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-16 h-16 rounded-lg border-2 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-50">
+                    {popup.imageUrl ? (
+                      <img src={popup.imageUrl} alt={popup.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center"><Megaphone className="w-6 h-6 text-gray-400" /></div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-black text-[#1a1a1a] truncate">{popup.title}</p>
+                      {!popup.enabled && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">Nonaktif</span>}
+                      {popup.enabled && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">Aktif</span>}
+                    </div>
+                    {popup.description && <p className="text-xs text-gray-500 mt-0.5 truncate">{popup.description}</p>}
+                    <div className="flex items-center gap-3 mt-0.5">
+                      {popup.link && <span className="text-xs text-gray-400">🔗 {popup.link}</span>}
+                      <span className="text-xs text-gray-400">⏱ {popup.delay}ms</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button onClick={() => togglePopupEnabled(popup)} title={popup.enabled ? 'Nonaktifkan' : 'Aktifkan'}>
+                      {popup.enabled ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
+                    </button>
+                    <button onClick={() => handleEditPopup(popup)} className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-500" /></button>
+                    <button onClick={() => handleDeletePopup(popup.id)} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4 text-red-400" /></button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   )
@@ -1940,6 +2116,9 @@ function SettingsTab() {
   const [formData, setFormData] = useState({
     siteName: '', whatsappNumber: '', socialInstagram: '', socialTwitter: '', socialFacebook: '', qrisImageUrl: '',
   })
+  const [musicData, setMusicData] = useState({
+    musicUrl: '', musicEnabled: 'false', musicAutoplay: 'false',
+  })
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -1949,6 +2128,11 @@ function SettingsTab() {
       socialInstagram: settings.socialInstagram || '', socialTwitter: settings.socialTwitter || '',
       socialFacebook: settings.socialFacebook || '', qrisImageUrl: settings.qrisImageUrl || '',
     })
+    setMusicData({
+      musicUrl: settings.musicUrl || '',
+      musicEnabled: settings.musicEnabled || 'false',
+      musicAutoplay: settings.musicAutoplay || 'false',
+    })
   }, [settings])
 
   const handleSave = async () => {
@@ -1956,7 +2140,7 @@ function SettingsTab() {
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, ...musicData }),
       })
       if (res.ok) { await fetchSettings(); setSaved(true); setTimeout(() => setSaved(false), 2000) }
     } catch (error) { console.error('Failed to save settings:', error) }
@@ -1993,6 +2177,66 @@ function SettingsTab() {
           <div>
             <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Facebook</label>
             <input type="text" value={formData.socialFacebook} onChange={(e) => setFormData({ ...formData, socialFacebook: e.target.value })} className="neu-admin-input" placeholder="username" />
+          </div>
+        </div>
+      </div>
+
+      {/* Musik Background Section */}
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Music className="w-5 h-5" />
+          Musik Background
+        </h3>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">URL Musik (MP3)</label>
+            <div className="flex gap-3 items-start">
+              <div className="flex-1">
+                <input
+                  type="text"
+                  value={musicData.musicUrl}
+                  onChange={(e) => setMusicData({ ...musicData, musicUrl: e.target.value })}
+                  className="neu-admin-input"
+                  placeholder="https://example.com/music.mp3"
+                />
+              </div>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
+                <Upload className="w-4 h-4" /> Upload
+                <input type="file" accept="audio/*" className="hidden" onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  const uploadForm = new FormData()
+                  uploadForm.append('file', file)
+                  try {
+                    const res = await fetch('/api/upload', { method: 'POST', body: uploadForm })
+                    if (res.ok) {
+                      const data = await res.json()
+                      setMusicData({ ...musicData, musicUrl: data.url })
+                    } else { alert('Gagal upload file') }
+                  } catch (error) { console.error('Upload error:', error) }
+                  e.target.value = ''
+                }} />
+              </label>
+            </div>
+            <p className="text-xs text-gray-500 mt-1 font-semibold">Upload file MP3 untuk musik latar belakang toko</p>
+          </div>
+          <div className="flex items-center justify-between p-3 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
+            <div>
+              <p className="text-sm font-black text-[#1a1a1a">Musik Aktif</p>
+              <p className="text-xs text-gray-500 font-semibold">Aktifkan musik latar belakang</p>
+            </div>
+            <button onClick={() => setMusicData({ ...musicData, musicEnabled: musicData.musicEnabled === 'true' ? 'false' : 'true' })} title={musicData.musicEnabled === 'true' ? 'Nonaktifkan' : 'Aktifkan'}>
+              {musicData.musicEnabled === 'true' ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
+            </button>
+          </div>
+          <div className="flex items-center justify-between p-3 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
+            <div>
+              <p className="text-sm font-black text-[#1a1a1a]">Autoplay</p>
+              <p className="text-xs text-gray-500 font-semibold">Putar musik otomatis saat halaman dimuat</p>
+            </div>
+            <button onClick={() => setMusicData({ ...musicData, musicAutoplay: musicData.musicAutoplay === 'true' ? 'false' : 'true' })} title={musicData.musicAutoplay === 'true' ? 'Nonaktifkan' : 'Aktifkan'}>
+              {musicData.musicAutoplay === 'true' ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
+            </button>
           </div>
         </div>
       </div>
@@ -2469,8 +2713,6 @@ function TelegramTab() {
     setIsConfigured(!!settings.telegramBotToken && !!settings.telegramChatId)
   }, [settings])
 
-  const [isRestarting, setIsRestarting] = useState(false)
-
   const checkBotStatus = async () => {
     setIsCheckingStatus(true)
     try {
@@ -2483,26 +2725,6 @@ function TelegramTab() {
       console.error('Failed to check bot status:', error)
     } finally {
       setIsCheckingStatus(false)
-    }
-  }
-
-  const handleRestartBot = async () => {
-    setIsRestarting(true)
-    try {
-      const res = await fetch('/api/telegram', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'restart' }),
-      })
-      const data = await res.json()
-      if (data.success) {
-        // Wait a moment then re-check status
-        setTimeout(() => checkBotStatus(), 3000)
-      }
-    } catch (error) {
-      console.error('Failed to restart bot:', error)
-    } finally {
-      setIsRestarting(false)
     }
   }
 
@@ -2563,17 +2785,11 @@ function TelegramTab() {
     }
   }
 
-  const botCommands = [
-    { cmd: '/start', desc: 'Mulai bot & tampilkan menu utama' },
-    { cmd: '/transaksi', desc: 'Lihat transaksi terbaru' },
-    { cmd: '/transaksi_pending', desc: 'Lihat transaksi yang belum di-ACC' },
-    { cmd: '/transaksi_sukses', desc: 'Lihat transaksi berhasil' },
-    { cmd: '/cek_transaksi <kode>', desc: 'Cek detail transaksi by kode' },
-    { cmd: '/users', desc: 'Lihat daftar user terdaftar' },
-    { cmd: '/user_detail <username>', desc: 'Lihat detail user & riwayat' },
-    { cmd: '/dashboard', desc: 'Statistik dashboard toko' },
-    { cmd: '/produk', desc: 'Daftar produk toko' },
-    { cmd: '/help', desc: 'Bantuan & daftar command' },
+  const notificationTypes = [
+    { icon: '🟡', label: 'Transaksi Pending', desc: 'Notifikasi saat ada pesanan baru menunggu ACC' },
+    { icon: '🟢', label: 'Transaksi Sukses', desc: 'Notifikasi saat transaksi berhasil diselesaikan' },
+    { icon: '🔴', label: 'Transaksi Dibatalkan', desc: 'Notifikasi saat transaksi dibatalkan' },
+    { icon: '👤', label: 'Registrasi User Baru', desc: 'Notifikasi saat ada pengguna baru mendaftar' },
   ]
 
   return (
@@ -2590,7 +2806,7 @@ function TelegramTab() {
               )}
             </div>
             <div>
-              <h3 className="text-lg font-black text-[#1a1a1a]">Telegram Bot Control</h3>
+              <h3 className="text-lg font-black text-[#1a1a1a]">Telegram Bot</h3>
               <div className="flex items-center gap-3 mt-1">
                 <div className="flex items-center gap-1.5">
                   {isConfigured ? (
@@ -2614,14 +2830,6 @@ function TelegramTab() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleRestartBot}
-              disabled={isRestarting || !isConfigured}
-              className={`p-2.5 border-2 border-[#1a1a1a] rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all ${isRestarting || !isConfigured ? 'bg-gray-100 text-gray-400' : 'bg-neu-yellow text-[#1a1a1a]'}`}
-              title="Restart Bot Service"
-            >
-              <Zap className={`w-4 h-4 ${isRestarting ? 'animate-pulse' : ''}`} />
-            </button>
             <button
               onClick={checkBotStatus}
               disabled={isCheckingStatus}
@@ -2650,8 +2858,28 @@ function TelegramTab() {
         </div>
 
         <p className="text-sm text-gray-600 font-semibold mt-3">
-          Bot Telegram sebagai pusat kontrol admin. ACC/reject transaksi, cek user, dan kelola toko langsung dari Telegram.
+          Bot Telegram bersifat notification-only. Bot akan mengirimkan notifikasi otomatis untuk setiap event yang terjadi di toko.
         </p>
+      </div>
+
+      {/* Notification Types */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Bell className="w-5 h-5" />
+          Tipe Notifikasi
+        </h3>
+        <div className="space-y-2">
+          {notificationTypes.map((notif, idx) => (
+            <div key={idx} className="flex items-center gap-3 p-3 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
+              <span className="text-xl shrink-0">{notif.icon}</span>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-[#1a1a1a]">{notif.label}</p>
+                <p className="text-xs text-gray-500 font-semibold">{notif.desc}</p>
+              </div>
+              <CheckCircle className="w-4 h-4 text-green-500 shrink-0 ml-auto" />
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Configuration Form */}
@@ -2766,88 +2994,6 @@ function TelegramTab() {
         </div>
       </div>
 
-      {/* Bot Commands Reference */}
-      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
-        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
-          <Terminal className="w-5 h-5" />
-          Command Bot
-        </h3>
-
-        <div className="space-y-2">
-          {botCommands.map((cmd, idx) => (
-            <div key={idx} className="flex items-start gap-3 p-2.5 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
-              <code className="text-xs font-mono font-bold text-[#1a1a1a] bg-neu-yellow px-2 py-0.5 rounded border border-[#1a1a1a] whitespace-nowrap">
-                {cmd.cmd}
-              </code>
-              <span className="text-xs font-semibold text-gray-600">{cmd.desc}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 p-3 bg-neu-blue/10 border-2 border-neu-blue/30 rounded-lg">
-          <p className="text-xs font-bold text-neu-blue">
-            💡 Ketik <span className="font-black">/start</span> di bot untuk mengakses menu interaktif dengan tombol inline.
-          </p>
-        </div>
-      </div>
-
-      {/* Interactive Bot Preview */}
-      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
-        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
-          <MessageSquare className="w-5 h-5" />
-          Preview Bot Interaktif
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* New Transaction Notification Preview */}
-          <div className="bg-[#1a1a1a] rounded-xl p-3">
-            <div className="bg-[#2a2a2a] rounded-lg p-3 space-y-2">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center">
-                  <Bot className="w-3.5 h-3.5 text-white" />
-                </div>
-                <span className="text-white text-xs font-bold">Store Bot</span>
-              </div>
-              <div className="bg-[#3a3a3a] rounded-lg p-3 space-y-1.5">
-                <p className="text-yellow-400 text-xs font-bold">🟡 TRANSAKSI BARU 🟡</p>
-                <p className="text-gray-300 text-[10px]">📋 Kode: <code className="text-blue-300">TRX-ABC12345</code></p>
-                <p className="text-gray-300 text-[10px]">👤 Ahmad • 📱 YouTube Premium</p>
-                <p className="text-gray-300 text-[10px]">💳 QRIS • Rp 25.000</p>
-              </div>
-              <div className="flex gap-2 mt-2">
-                <div className="bg-green-600 text-white text-[10px] font-bold px-3 py-1.5 rounded">✅ Approve</div>
-                <div className="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded">❌ Reject</div>
-              </div>
-              <div className="bg-gray-600 text-white text-[10px] font-bold px-3 py-1.5 rounded inline-block">📋 Detail</div>
-            </div>
-          </div>
-
-          {/* Bot Menu Preview */}
-          <div className="bg-[#1a1a1a] rounded-xl p-3">
-            <div className="bg-[#2a2a2a] rounded-lg p-3 space-y-2">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center">
-                  <Bot className="w-3.5 h-3.5 text-white" />
-                </div>
-                <span className="text-white text-xs font-bold">Store Bot</span>
-              </div>
-              <div className="bg-[#3a3a3a] rounded-lg p-3">
-                <p className="text-white text-xs font-bold mb-1">🤖 Digital Store - Admin Bot</p>
-                <p className="text-gray-400 text-[10px]">Selamat datang di pusat kontrol admin!</p>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 mt-2">
-                <div className="bg-blue-500/30 text-blue-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📊 Dashboard</div>
-                <div className="bg-blue-500/30 text-blue-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📦 Transaksi</div>
-                <div className="bg-yellow-500/30 text-yellow-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">🟡 Pending</div>
-                <div className="bg-green-500/30 text-green-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">🟢 Sukses</div>
-                <div className="bg-purple-500/30 text-purple-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">👥 Users</div>
-                <div className="bg-orange-500/30 text-orange-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📦 Produk</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Setup Guide */}
       <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
         <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
@@ -2893,26 +3039,329 @@ function TelegramTab() {
           </div>
 
           <div className="flex gap-3">
-            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+            <div className="w-8 h-8 bg-neu-green border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
               <span className="text-sm font-black">4</span>
             </div>
             <div>
               <p className="text-sm font-bold text-[#1a1a1a]">Simpan &amp; Test</p>
               <p className="text-xs text-gray-500 mt-0.5 font-semibold">
-                Simpan pengaturan, lalu klik &quot;Test Koneksi&quot; untuk memastikan bot berfungsi
+                Simpan pengaturan, lalu klik &quot;Test Koneksi&quot; untuk memastikan bot berfungsi. Notifikasi akan otomatis dikirim saat ada event di toko.
               </p>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
-          <div className="flex gap-3">
-            <div className="w-8 h-8 bg-neu-green border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
-              <span className="text-sm font-black">5</span>
+// ============= SMTP TAB =============
+function SmtpTab() {
+  const { settings, fetchSettings } = useStore()
+  const [formData, setFormData] = useState({
+    mailScheme: '',
+    mailMailer: 'smtp',
+    mailHost: '',
+    mailPort: '587',
+    mailUsername: '',
+    mailPassword: '',
+    mailFromAddress: '',
+    mailFromName: '',
+  })
+  const [isSaving, setIsSaving] = useState(false)
+  const [isTesting, setIsTesting] = useState(false)
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+
+  useEffect(() => {
+    setFormData({
+      mailScheme: settings.mailScheme || '',
+      mailMailer: settings.mailMailer || 'smtp',
+      mailHost: settings.mailHost || '',
+      mailPort: settings.mailPort || '587',
+      mailUsername: settings.mailUsername || '',
+      mailPassword: settings.mailPassword || '',
+      mailFromAddress: settings.mailFromAddress || '',
+      mailFromName: settings.mailFromName || '',
+    })
+  }, [settings])
+
+  const handleSave = async () => {
+    setIsSaving(true)
+    setSaveSuccess(false)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      })
+      if (res.ok) {
+        await fetchSettings()
+        setSaveSuccess(true)
+        setTimeout(() => setSaveSuccess(false), 3000)
+      }
+    } catch (error) {
+      console.error('Failed to save SMTP settings:', error)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleTest = async () => {
+    if (!formData.mailHost || !formData.mailUsername || !formData.mailPassword) {
+      setTestResult({ success: false, message: 'Host, Username, dan Password harus diisi terlebih dahulu' })
+      return
+    }
+    setIsTesting(true)
+    setTestResult(null)
+    try {
+      const res = await fetch('/api/smtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test' }),
+      })
+      const data = await res.json()
+      setTestResult(data)
+    } catch (error) {
+      setTestResult({ success: false, message: 'Gagal menghubungi server' })
+    } finally {
+      setIsTesting(false)
+    }
+  }
+
+  const isConfigured = !!(settings.mailHost && settings.mailUsername && settings.mailPassword)
+
+  return (
+    <div className="space-y-6">
+      {/* Connection Status Card */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <div className="flex items-center gap-4">
+          <div className={`w-14 h-14 rounded-xl flex items-center justify-center border-2 border-[#1a1a1a] ${isConfigured ? 'bg-neu-green' : 'bg-gray-100'}`}>
+            <Mail className={`w-7 h-7 ${isConfigured ? 'text-[#1a1a1a]' : 'text-gray-400'}`} />
+          </div>
+          <div>
+            <h3 className="text-lg font-black text-[#1a1a1a]">SMTP Configuration</h3>
+            <div className="flex items-center gap-1.5 mt-1">
+              {isConfigured ? (
+                <>
+                  <Wifi className="w-4 h-4 text-green-600" />
+                  <span className="text-sm font-bold text-green-600">SMTP Terhubung</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-4 h-4 text-gray-400" />
+                  <span className="text-sm font-bold text-gray-400">Belum Dikonfigurasi</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <p className="text-sm text-gray-600 font-semibold mt-3">
+          Konfigurasi SMTP untuk mengirim email notifikasi dan invoice ke pelanggan.
+        </p>
+      </div>
+
+      {/* SMTP Settings Form */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-5 flex items-center gap-2">
+          <Settings className="w-5 h-5" />
+          Pengaturan SMTP
+        </h3>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_SCHEME (opsional)</label>
+              <input
+                type="text"
+                value={formData.mailScheme}
+                onChange={(e) => setFormData({ ...formData, mailScheme: e.target.value })}
+                className="neu-admin-input"
+                placeholder="smtps"
+              />
             </div>
             <div>
-              <p className="text-sm font-bold text-[#1a1a1a]">Mulai Menggunakan Bot</p>
-              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
-                Buka bot Anda di Telegram, ketik <span className="font-black text-[#1a1a1a]">/start</span> untuk mengakses menu kontrol admin. Setiap transaksi baru akan otomatis muncul dengan tombol Approve/Reject.
-              </p>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_MAILER</label>
+              <input
+                type="text"
+                value={formData.mailMailer}
+                onChange={(e) => setFormData({ ...formData, mailMailer: e.target.value })}
+                className="neu-admin-input"
+                placeholder="smtp"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_HOST <span className="text-neu-red">*</span></label>
+              <input
+                type="text"
+                value={formData.mailHost}
+                onChange={(e) => setFormData({ ...formData, mailHost: e.target.value })}
+                className="neu-admin-input"
+                placeholder="smtp.gmail.com"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_PORT <span className="text-neu-red">*</span></label>
+              <input
+                type="text"
+                value={formData.mailPort}
+                onChange={(e) => setFormData({ ...formData, mailPort: e.target.value })}
+                className="neu-admin-input"
+                placeholder="587"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_USERNAME <span className="text-neu-red">*</span></label>
+              <input
+                type="email"
+                value={formData.mailUsername}
+                onChange={(e) => setFormData({ ...formData, mailUsername: e.target.value })}
+                className="neu-admin-input"
+                placeholder="email@gmail.com"
+              />
+              <p className="text-xs text-gray-500 mt-1 font-semibold">Email Gmail Anda</p>
+            </div>
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_PASSWORD <span className="text-neu-red">*</span></label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={formData.mailPassword}
+                  onChange={(e) => setFormData({ ...formData, mailPassword: e.target.value })}
+                  className="neu-admin-input pr-10"
+                  placeholder="App Password Gmail"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mt-1 font-semibold">App Password Gmail (bukan password biasa)</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_FROM_ADDRESS</label>
+              <input
+                type="email"
+                value={formData.mailFromAddress}
+                onChange={(e) => setFormData({ ...formData, mailFromAddress: e.target.value })}
+                className="neu-admin-input"
+                placeholder="noreply@example.com"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">MAIL_FROM_NAME</label>
+              <input
+                type="text"
+                value={formData.mailFromName}
+                onChange={(e) => setFormData({ ...formData, mailFromName: e.target.value })}
+                className="neu-admin-input"
+                placeholder="Digital Store"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-black transition-all border-3 border-[#1a1a1a] ${
+                isSaving
+                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
+                  : saveSuccess
+                  ? 'bg-neu-green text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a]'
+                  : 'bg-neu-yellow text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+              }`}
+            >
+              {isSaving ? (
+                <><div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> Menyimpan...</>
+              ) : saveSuccess ? (
+                <><Check className="w-4 h-4" /> Tersimpan!</>
+              ) : (
+                <><Save className="w-4 h-4" /> Simpan Pengaturan</>
+              )}
+            </button>
+
+            <button
+              onClick={handleTest}
+              disabled={isTesting || !formData.mailHost || !formData.mailUsername || !formData.mailPassword}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-black transition-all border-3 border-[#1a1a1a] ${
+                isTesting || !formData.mailHost || !formData.mailUsername || !formData.mailPassword
+                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
+                  : 'bg-[#1a1a1a] text-white shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+              }`}
+            >
+              {isTesting ? (
+                <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Menguji...</>
+              ) : (
+                <><Send className="w-4 h-4" /> Test Koneksi</>
+              )}
+            </button>
+          </div>
+
+          {testResult && (
+            <div className={`p-4 rounded-xl border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] ${
+              testResult.success ? 'bg-neu-green/20' : 'bg-neu-red/20'
+            }`}>
+              <div className="flex items-center gap-2">
+                {testResult.success ? (
+                  <CheckCircle className="w-5 h-5 text-green-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+                )}
+                <span className={`text-sm font-bold ${testResult.success ? 'text-green-700' : 'text-red-700'}`}>
+                  {testResult.message}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Gmail Setup Guide */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Info className="w-5 h-5" />
+          Cara Setup Gmail SMTP
+        </h3>
+        <div className="space-y-3">
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">1</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Aktifkan 2FA di Akun Google</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">Buka myaccount.google.com &rarr; Security &rarr; 2-Step Verification</p>
+            </div>
+          </div>
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">2</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Buat App Password</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">Buka myaccount.google.com/apppasswords &rarr; buat password baru untuk &quot;Mail&quot;</p>
+            </div>
+          </div>
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-green border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">3</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Gunakan App Password di Atas</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">Masukkan email Gmail sebagai MAIL_USERNAME dan App Password sebagai MAIL_PASSWORD</p>
             </div>
           </div>
         </div>

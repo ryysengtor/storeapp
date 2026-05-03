@@ -3,6 +3,7 @@
 import { useStore } from '@/lib/store'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { formatPrice, getProductColor, getProductIcon } from './ProductCard'
+import OrderLoading from './OrderLoading'
 import {
   ArrowLeft,
   MessageCircle,
@@ -19,9 +20,11 @@ export default function ProductDetail() {
   const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId, user } = useStore()
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null)
   const [customerName, setCustomerName] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showOrderLoading, setShowOrderLoading] = useState(false)
   const [orderResult, setOrderResult] = useState<any>(null)
   const [qrisQrCode, setQrisQrCode] = useState<string | null>(null)
   const [qrisLoading, setQrisLoading] = useState(false)
@@ -181,22 +184,15 @@ export default function ProductDetail() {
     generateQris()
   }, [paymentMethod, selectedVariant, qrisMethods, product])
 
-  // Early return for no product - AFTER all hooks
-  if (!product) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 py-12 text-center">
-        <div className="neu-card-static p-12">
-          <p className="text-5xl mb-4">😕</p>
-          <p className="text-xl font-black">Produk Tidak Ditemukan</p>
-          <button onClick={() => { setCurrentView('store'); setSelectedProductId(null) }} className="neu-btn mt-6 px-6 py-3">Kembali ke Toko</button>
-        </div>
-      </div>
-    )
+  const handleSubmit = async () => {
+    if (!customerName || !customerEmail || !customerPhone || !paymentMethod || !selectedVariant) return
+    setShowOrderLoading(true)
   }
 
-  const handleSubmit = async () => {
-    if (!customerName || !customerPhone || !paymentMethod || !selectedVariant) return
+  const handleOrderLoadingComplete = useCallback(async () => {
+    setShowOrderLoading(false)
     setIsSubmitting(true)
+    if (!product) return
     try {
       const methodObj = enabledMethods.find((m) => m.id === paymentMethod)
       const methodName = methodObj ? methodObj.name : paymentMethod
@@ -206,6 +202,7 @@ export default function ProductDetail() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerName,
+          customerEmail,
           customerPhone,
           paymentMethod: methodName,
           productId: product.id,
@@ -225,6 +222,7 @@ export default function ProductDetail() {
 📋 *Detail Pesanan:*
 ━━━━━━━━━━━━━━
 👤 Nama: ${customerName}
+📧 Email: ${customerEmail}
 📱 WhatsApp: ${customerPhone}
 📦 Produk: ${product.name}
 🏷️ Tipe: ${productTypeLabel}
@@ -243,6 +241,19 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
     } finally {
       setIsSubmitting(false)
     }
+  }, [customerName, customerEmail, customerPhone, paymentMethod, selectedVariant, enabledMethods, product, selected, isDigital, user, settings])
+
+  // Early return for no product - AFTER all hooks
+  if (!product) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 py-12 text-center">
+        <div className="neu-card-static p-12">
+          <p className="text-5xl mb-4">😕</p>
+          <p className="text-xl font-black">Produk Tidak Ditemukan</p>
+          <button onClick={() => { setCurrentView('store'); setSelectedProductId(null) }} className="neu-btn mt-6 px-6 py-3">Kembali ke Toko</button>
+        </div>
+      </div>
+    )
   }
 
   // Show order success
@@ -342,6 +353,9 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
+      {/* Order Loading Animation */}
+      {showOrderLoading && <OrderLoading onComplete={handleOrderLoadingComplete} />}
+
       <button onClick={() => { setCurrentView('store'); setSelectedProductId(null) }} className="neu-btn-outline px-4 py-2 text-sm flex items-center gap-2 mb-6">
         <ArrowLeft className="w-4 h-4" /> Kembali
       </button>
@@ -476,6 +490,10 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
               <div>
                 <label className="text-sm font-black mb-1.5 block">👤 Nama Lengkap</label>
                 <input type="text" placeholder="Masukkan nama lengkap" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="neu-input w-full px-4 py-3 text-sm font-semibold" />
+              </div>
+              <div>
+                <label className="text-sm font-black mb-1.5 block">📧 Email <span className="text-neu-pink font-black">*</span></label>
+                <input type="email" placeholder="email@example.com" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="neu-input w-full px-4 py-3 text-sm font-semibold" />
               </div>
               <div>
                 <label className="text-sm font-black mb-1.5 block">📱 Nomor WhatsApp</label>
@@ -624,9 +642,9 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
               {/* Submit */}
               <button
                 onClick={handleSubmit}
-                disabled={!customerName || !customerPhone || !paymentMethod || !selectedVariant || isSubmitting}
+                disabled={!customerName || !customerEmail || !customerPhone || !paymentMethod || !selectedVariant || isSubmitting}
                 className={`w-full py-4 text-base flex items-center justify-center gap-2 ${
-                  !customerName || !customerPhone || !paymentMethod || !selectedVariant
+                  !customerName || !customerEmail || !customerPhone || !paymentMethod || !selectedVariant
                     ? 'bg-gray-300 border-3 border-[#1a1a1a] rounded-xl font-bold cursor-not-allowed opacity-50'
                     : 'neu-btn-pink'
                 }`}

@@ -17,6 +17,17 @@ interface Settings {
   themeAccentColor: string
   telegramBotToken: string
   telegramChatId: string
+  mailScheme: string
+  mailMailer: string
+  mailHost: string
+  mailPort: string
+  mailUsername: string
+  mailPassword: string
+  mailFromAddress: string
+  mailFromName: string
+  musicUrl: string
+  musicEnabled: string
+  musicAutoplay: string
 }
 
 interface Badge {
@@ -86,6 +97,7 @@ interface Order {
   variantId: string
   status: string
   userId?: string | null
+  customerEmail?: string | null
   accountEmail?: string | null
   accountPassword?: string | null
   accountInfo?: string | null
@@ -104,6 +116,18 @@ interface Banner {
   link: string | null
   order: number
   enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+interface AdPopup {
+  id: string
+  title: string
+  description: string | null
+  imageUrl: string | null
+  link: string | null
+  enabled: boolean
+  delay: number
   createdAt: string
   updatedAt: string
 }
@@ -152,6 +176,10 @@ interface StoreState {
   banners: Banner[]
   setBanners: (banners: Banner[]) => void
   fetchBanners: () => Promise<void>
+
+  // Ad Popup
+  adPopup: AdPopup | null
+  fetchAdPopup: () => Promise<void>
 
   // Settings
   settings: Settings
@@ -203,6 +231,17 @@ const defaultSettings: Settings = {
   themeAccentColor: '#FF6B9D',
   telegramBotToken: '',
   telegramChatId: '',
+  mailScheme: '',
+  mailMailer: 'smtp',
+  mailHost: '',
+  mailPort: '587',
+  mailUsername: '',
+  mailPassword: '',
+  mailFromAddress: '',
+  mailFromName: '',
+  musicUrl: '',
+  musicEnabled: 'false',
+  musicAutoplay: 'false',
 }
 
 export const useStore = create<StoreState>((set, get) => ({
@@ -301,6 +340,22 @@ export const useStore = create<StoreState>((set, get) => ({
       }
     } catch (error) {
       console.error('Failed to fetch banners:', error)
+    }
+  },
+
+  // Ad Popup
+  adPopup: null,
+  fetchAdPopup: async () => {
+    try {
+      const res = await fetch('/api/popup')
+      if (res.ok) {
+        const data = await res.json()
+        // Find the first enabled popup
+        const enabledPopup = data.find((p: AdPopup) => p.enabled)
+        set({ adPopup: enabledPopup || null })
+      }
+    } catch (error) {
+      console.error('Failed to fetch ad popup:', error)
     }
   },
 

@@ -13,6 +13,8 @@ import ProdukSukses from '@/components/store/ProdukSukses'
 import LoginPage from '@/components/store/LoginPage'
 import BottomNav from '@/components/store/BottomNav'
 import ThemeProvider from '@/components/store/ThemeProvider'
+import AdPopup from '@/components/store/AdPopup'
+import BackgroundMusic from '@/components/store/BackgroundMusic'
 
 function LoadingScreen() {
   return (
@@ -33,7 +35,7 @@ function LoadingScreen() {
 }
 
 export default function HomePage() {
-  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, fetchBanners, fetchUserSession, isUserAuthenticated, setIsLoading, isLoading } = useStore()
+  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, fetchBanners, fetchAdPopup, fetchUserSession, isUserAuthenticated, setIsLoading, isLoading } = useStore()
   const [initialized, setInitialized] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
 
@@ -58,6 +60,7 @@ export default function HomePage() {
         fetchSettings(),
         fetchPaymentMethods(),
         fetchBanners(),
+        fetchAdPopup(),
       ])
       setIsLoading(false)
       setInitialized(true)
@@ -101,6 +104,12 @@ export default function HomePage() {
         </main>
 
         {showBottomNav && <BottomNav />}
+
+        {/* Ad Popup - shows on first visit */}
+        <AdPopup />
+
+        {/* Background Music Player */}
+        <BackgroundMusic />
       </div>
     </ThemeProvider>
   )
