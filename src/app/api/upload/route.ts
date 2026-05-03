@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import crypto from 'crypto'
+import { uploadToStorage, isSupabaseConfigured, STORAGE_BUCKETS } from '@/lib/supabase'
 
 export async function POST(request: Request) {
   try {
@@ -24,14 +25,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 })
     }
 
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-
     // Generate unique filename
     const ext = path.extname(file.name) || '.png'
     const filename = `${crypto.randomBytes(8).toString('hex')}-${Date.now()}${ext}`
+    const storagePath = `${folder}/${filename}`
 
-    // Ensure upload directory exists
+    // Try Supabase Storage first
+    if (isSupabaseConfigured()) {
+      const bytes = await file.arrayBuffer()
+      const buffer = Buffer.from(bytes)
+
+      const bucket = STORAGE_BUCKETS.UPLOADS
+      const result = await uploadToStorage(bucket, storagePath, buffer, file.type)
+
+      if (result.success && result.url) {
+        return NextResponse.json({ url: result.url, filename })
+      }
+      // If Supabase upload fails, fall through to local storage
+      console.warn('Supabase upload failed, falling back to local:', result.error)
+    }
+
+    // Local file system fallback
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', folder)
     await mkdir(uploadDir, { recursive: true })
 
@@ -39,7 +56,6 @@ export async function POST(request: Request) {
     await writeFile(filePath, buffer)
 
     const url = `/uploads/${folder}/${filename}`
-
     return NextResponse.json({ url, filename })
   } catch (error) {
     console.error('Upload error:', error)
