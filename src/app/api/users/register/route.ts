@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { sendTelegramUserActivity } from '@/lib/telegram'
 
 export async function POST(request: Request) {
   try {
@@ -50,6 +51,13 @@ export async function POST(request: Request) {
 
     // Generate token: base64 of userId:username
     const token = Buffer.from(`${user.id}:${user.username}`).toString('base64')
+
+    // Send Telegram notification (fire and forget)
+    sendTelegramUserActivity({
+      type: 'register',
+      username: user.username,
+      details: 'User baru terdaftar',
+    }).catch((err) => console.error('Telegram user activity notification failed:', err))
 
     return NextResponse.json(
       {

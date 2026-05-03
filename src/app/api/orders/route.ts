@@ -133,6 +133,8 @@ export async function POST(request: Request) {
       transactionCode,
       status: 'pending',
       timestamp: order.createdAt,
+      productImageUrl: product.imageUrl || null,
+      orderId: order.id,
     }).catch((err) => console.error('Telegram notification failed:', err))
 
     return NextResponse.json(order, { status: 201 })

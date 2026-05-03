@@ -136,6 +136,8 @@ export async function PUT(
           status,
           timestamp: order.updatedAt,
           previousStatus: existing.status,
+          productImageUrl: product.imageUrl || null,
+          orderId: existing.id,
         }).catch((err) => console.error('Telegram notification failed:', err))
       }
     }

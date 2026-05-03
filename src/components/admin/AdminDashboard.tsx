@@ -50,6 +50,10 @@ import {
   Check,
   Wifi,
   WifiOff,
+  RefreshCw,
+  Terminal,
+  MessageSquare,
+  Zap,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -2103,9 +2107,12 @@ function TelegramTab() {
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [isConfigured, setIsConfigured] = useState(false)
+  const [botStatus, setBotStatus] = useState<{ botServiceStatus: string; botInfo: { id: number; username: string; first_name: string } | null } | null>(null)
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false)
 
   useEffect(() => {
     fetchSettings()
+    checkBotStatus()
   }, [])
 
   useEffect(() => {
@@ -2117,6 +2124,21 @@ function TelegramTab() {
     }
     setIsConfigured(!!settings.telegramBotToken && !!settings.telegramChatId)
   }, [settings])
+
+  const checkBotStatus = async () => {
+    setIsCheckingStatus(true)
+    try {
+      const res = await fetch('/api/telegram/bot-status')
+      if (res.ok) {
+        const data = await res.json()
+        setBotStatus(data)
+      }
+    } catch (error) {
+      console.error('Failed to check bot status:', error)
+    } finally {
+      setIsCheckingStatus(false)
+    }
+  }
 
   const handleSave = async () => {
     setIsSaving(true)
@@ -2136,6 +2158,8 @@ function TelegramTab() {
         setSaveSuccess(true)
         setIsConfigured(!!botToken && !!chatId)
         setTimeout(() => setSaveSuccess(false), 3000)
+        // Re-check bot status after saving
+        setTimeout(() => checkBotStatus(), 2000)
       }
     } catch (error) {
       console.error('Failed to save Telegram settings:', error)
@@ -2166,37 +2190,84 @@ function TelegramTab() {
     }
   }
 
+  const botCommands = [
+    { cmd: '/start', desc: 'Mulai bot & tampilkan menu utama' },
+    { cmd: '/transaksi', desc: 'Lihat transaksi terbaru' },
+    { cmd: '/transaksi_pending', desc: 'Lihat transaksi yang belum di-ACC' },
+    { cmd: '/transaksi_sukses', desc: 'Lihat transaksi berhasil' },
+    { cmd: '/cek_transaksi <kode>', desc: 'Cek detail transaksi by kode' },
+    { cmd: '/users', desc: 'Lihat daftar user terdaftar' },
+    { cmd: '/user_detail <username>', desc: 'Lihat detail user & riwayat' },
+    { cmd: '/dashboard', desc: 'Statistik dashboard toko' },
+    { cmd: '/produk', desc: 'Daftar produk toko' },
+    { cmd: '/help', desc: 'Bantuan & daftar command' },
+  ]
+
   return (
     <div className="space-y-6">
-      {/* Status Card */}
+      {/* Bot Status Card */}
       <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
-        <div className="flex items-center gap-4 mb-4">
-          <div className={`w-14 h-14 rounded-xl flex items-center justify-center border-2 border-[#1a1a1a] ${isConfigured ? 'bg-neu-green' : 'bg-gray-100'}`}>
-            {isConfigured ? (
-              <Bot className="w-7 h-7 text-[#1a1a1a]" />
-            ) : (
-              <Bot className="w-7 h-7 text-gray-400" />
-            )}
-          </div>
-          <div>
-            <h3 className="text-lg font-black text-[#1a1a1a]">Telegram Bot Integration</h3>
-            <div className="flex items-center gap-2 mt-1">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-4">
+            <div className={`w-14 h-14 rounded-xl flex items-center justify-center border-2 border-[#1a1a1a] ${isConfigured ? 'bg-neu-green' : 'bg-gray-100'}`}>
               {isConfigured ? (
-                <>
-                  <Wifi className="w-4 h-4 text-green-600" />
-                  <span className="text-sm font-bold text-green-600">Terhubung</span>
-                </>
+                <Bot className="w-7 h-7 text-[#1a1a1a]" />
               ) : (
-                <>
-                  <WifiOff className="w-4 h-4 text-gray-400" />
-                  <span className="text-sm font-bold text-gray-400">Belum dikonfigurasi</span>
-                </>
+                <Bot className="w-7 h-7 text-gray-400" />
               )}
             </div>
+            <div>
+              <h3 className="text-lg font-black text-[#1a1a1a]">Telegram Bot Control</h3>
+              <div className="flex items-center gap-3 mt-1">
+                <div className="flex items-center gap-1.5">
+                  {isConfigured ? (
+                    <>
+                      <Wifi className="w-4 h-4 text-green-600" />
+                      <span className="text-sm font-bold text-green-600">Bot Terhubung</span>
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm font-bold text-gray-400">Belum Dikonfigurasi</span>
+                    </>
+                  )}
+                </div>
+                {botStatus?.botInfo && (
+                  <span className="text-xs font-bold text-gray-500">
+                    @{botStatus.botInfo.username}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
+          <button
+            onClick={checkBotStatus}
+            disabled={isCheckingStatus}
+            className="p-2.5 border-2 border-[#1a1a1a] rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all bg-white"
+            title="Refresh Status"
+          >
+            <RefreshCw className={`w-4 h-4 text-[#1a1a1a] ${isCheckingStatus ? 'animate-spin' : ''}`} />
+          </button>
         </div>
-        <p className="text-sm text-gray-600 font-semibold">
-          Terima notifikasi real-time ke Telegram setiap kali ada transaksi baru atau perubahan status pesanan.
+
+        {/* Service Status Bar */}
+        <div className="flex items-center gap-4 p-3 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
+          <div className="flex items-center gap-2">
+            <div className={`w-3 h-3 rounded-full ${botStatus?.botServiceStatus === 'running' ? 'bg-green-500 animate-pulse' : botStatus?.botServiceStatus === 'offline' ? 'bg-red-500' : 'bg-yellow-500'}`} />
+            <span className="text-sm font-bold text-[#1a1a1a]">
+              Bot Service: {botStatus?.botServiceStatus === 'running' ? 'Running' : botStatus?.botServiceStatus === 'offline' ? 'Offline' : 'Unknown'}
+            </span>
+          </div>
+          {botStatus?.botServiceStatus === 'running' && (
+            <div className="flex items-center gap-1 ml-auto">
+              <Zap className="w-4 h-4 text-neu-yellow" />
+              <span className="text-xs font-bold text-green-600">Aktif & Mendengarkan</span>
+            </div>
+          )}
+        </div>
+
+        <p className="text-sm text-gray-600 font-semibold mt-3">
+          Bot Telegram sebagai pusat kontrol admin. ACC/reject transaksi, cek user, dan kelola toko langsung dari Telegram.
         </p>
       </div>
 
@@ -2208,7 +2279,6 @@ function TelegramTab() {
         </h3>
 
         <div className="space-y-5">
-          {/* Bot Token */}
           <div>
             <label className="block text-sm font-black text-[#1a1a1a] mb-2">
               Bot Token <span className="text-neu-red">*</span>
@@ -2225,7 +2295,6 @@ function TelegramTab() {
             </p>
           </div>
 
-          {/* Chat ID */}
           <div>
             <label className="block text-sm font-black text-[#1a1a1a] mb-2">
               Admin Chat ID <span className="text-neu-red">*</span>
@@ -2242,7 +2311,6 @@ function TelegramTab() {
             </p>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               onClick={handleSave}
@@ -2251,7 +2319,7 @@ function TelegramTab() {
                 isSaving
                   ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
                   : saveSuccess
-                  ? 'bg-neu-green text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                  ? 'bg-neu-green text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a]'
                   : 'bg-neu-yellow text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
               }`}
             >
@@ -2296,7 +2364,6 @@ function TelegramTab() {
             </button>
           </div>
 
-          {/* Test Result */}
           {testResult && (
             <div className={`p-4 rounded-xl border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] ${
               testResult.success ? 'bg-neu-green/20' : 'bg-neu-red/20'
@@ -2316,7 +2383,89 @@ function TelegramTab() {
         </div>
       </div>
 
-      {/* How to Setup Guide */}
+      {/* Bot Commands Reference */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Terminal className="w-5 h-5" />
+          Command Bot
+        </h3>
+
+        <div className="space-y-2">
+          {botCommands.map((cmd, idx) => (
+            <div key={idx} className="flex items-start gap-3 p-2.5 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
+              <code className="text-xs font-mono font-bold text-[#1a1a1a] bg-neu-yellow px-2 py-0.5 rounded border border-[#1a1a1a] whitespace-nowrap">
+                {cmd.cmd}
+              </code>
+              <span className="text-xs font-semibold text-gray-600">{cmd.desc}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 p-3 bg-neu-blue/10 border-2 border-neu-blue/30 rounded-lg">
+          <p className="text-xs font-bold text-neu-blue">
+            💡 Ketik <span className="font-black">/start</span> di bot untuk mengakses menu interaktif dengan tombol inline.
+          </p>
+        </div>
+      </div>
+
+      {/* Interactive Bot Preview */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <MessageSquare className="w-5 h-5" />
+          Preview Bot Interaktif
+        </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* New Transaction Notification Preview */}
+          <div className="bg-[#1a1a1a] rounded-xl p-3">
+            <div className="bg-[#2a2a2a] rounded-lg p-3 space-y-2">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center">
+                  <Bot className="w-3.5 h-3.5 text-white" />
+                </div>
+                <span className="text-white text-xs font-bold">Store Bot</span>
+              </div>
+              <div className="bg-[#3a3a3a] rounded-lg p-3 space-y-1.5">
+                <p className="text-yellow-400 text-xs font-bold">🟡 TRANSAKSI BARU 🟡</p>
+                <p className="text-gray-300 text-[10px]">📋 Kode: <code className="text-blue-300">TRX-ABC12345</code></p>
+                <p className="text-gray-300 text-[10px]">👤 Ahmad • 📱 YouTube Premium</p>
+                <p className="text-gray-300 text-[10px]">💳 QRIS • Rp 25.000</p>
+              </div>
+              <div className="flex gap-2 mt-2">
+                <div className="bg-green-600 text-white text-[10px] font-bold px-3 py-1.5 rounded">✅ Approve</div>
+                <div className="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded">❌ Reject</div>
+              </div>
+              <div className="bg-gray-600 text-white text-[10px] font-bold px-3 py-1.5 rounded inline-block">📋 Detail</div>
+            </div>
+          </div>
+
+          {/* Bot Menu Preview */}
+          <div className="bg-[#1a1a1a] rounded-xl p-3">
+            <div className="bg-[#2a2a2a] rounded-lg p-3 space-y-2">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center">
+                  <Bot className="w-3.5 h-3.5 text-white" />
+                </div>
+                <span className="text-white text-xs font-bold">Store Bot</span>
+              </div>
+              <div className="bg-[#3a3a3a] rounded-lg p-3">
+                <p className="text-white text-xs font-bold mb-1">🤖 Digital Store - Admin Bot</p>
+                <p className="text-gray-400 text-[10px]">Selamat datang di pusat kontrol admin!</p>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2">
+                <div className="bg-blue-500/30 text-blue-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📊 Dashboard</div>
+                <div className="bg-blue-500/30 text-blue-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📦 Transaksi</div>
+                <div className="bg-yellow-500/30 text-yellow-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">🟡 Pending</div>
+                <div className="bg-green-500/30 text-green-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">🟢 Sukses</div>
+                <div className="bg-purple-500/30 text-purple-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">👥 Users</div>
+                <div className="bg-orange-500/30 text-orange-300 text-[10px] font-bold px-2 py-1.5 rounded text-center">📦 Produk</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Setup Guide */}
       <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
         <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
           <Info className="w-5 h-5" />
@@ -2367,54 +2516,23 @@ function TelegramTab() {
             <div>
               <p className="text-sm font-bold text-[#1a1a1a]">Simpan &amp; Test</p>
               <p className="text-xs text-gray-500 mt-0.5 font-semibold">
-                Simpan pengaturan, lalu klik &quot;Test Koneksi&quot; untuk memastikan bot berfungsi dengan benar
+                Simpan pengaturan, lalu klik &quot;Test Koneksi&quot; untuk memastikan bot berfungsi
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-green border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">5</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Mulai Menggunakan Bot</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
+                Buka bot Anda di Telegram, ketik <span className="font-black text-[#1a1a1a]">/start</span> untuk mengakses menu kontrol admin. Setiap transaksi baru akan otomatis muncul dengan tombol Approve/Reject.
               </p>
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Notification Preview */}
-      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
-        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
-          <Smartphone className="w-5 h-5" />
-          Preview Notifikasi
-        </h3>
-
-        <div className="bg-[#1a1a1a] rounded-xl p-4 max-w-sm mx-auto">
-          <div className="bg-[#2a2a2a] rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-                <Bot className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <p className="text-white text-xs font-bold">Store Bot</p>
-                <p className="text-gray-400 text-[10px]">just now</p>
-              </div>
-            </div>
-            <div className="bg-[#3a3a3a] rounded-lg p-3 text-xs text-gray-200 font-mono space-y-1">
-              <p className="text-yellow-400 font-bold">🟡 TRANSAKSI BARU 🟡</p>
-              <p>📋 Kode: <span className="text-blue-400">`TRX-ABC12345`</span></p>
-              <p>📊 Status: 🟡 <span className="text-yellow-400">`Pending`</span></p>
-              <p className="mt-1">👤 Customer:</p>
-              <p>&nbsp;&nbsp;Nama: Ahmad</p>
-              <p>&nbsp;&nbsp;Username: ahmad123</p>
-              <p>&nbsp;&nbsp;WhatsApp: 6281234567890</p>
-              <p className="mt-1">📦 Produk:</p>
-              <p>&nbsp;&nbsp;Nama: YouTube Premium</p>
-              <p>&nbsp;&nbsp;Kategori: 📱 Aplikasi Premium</p>
-              <p>&nbsp;&nbsp;Varian: 1 Bulan</p>
-              <p className="mt-1">💳 Pembayaran:</p>
-              <p>&nbsp;&nbsp;Metode: QRIS</p>
-              <p>&nbsp;&nbsp;Total: Rp 25.000</p>
-              <p className="mt-1">🕐 Waktu: 1 Jan 2025, 14:30</p>
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-gray-500 text-center mt-3 font-semibold">
-          Contoh tampilan notifikasi yang akan dikirim ke Telegram
-        </p>
       </div>
     </div>
   )

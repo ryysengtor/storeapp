@@ -1,38 +1,52 @@
 ---
 Task ID: 1
 Agent: Main Agent
-Task: Add Telegram Bot integration for real-time transaction notifications
+Task: Telegram Bot Admin Control Full Integration
 
 Work Log:
-- Read current project files to understand state (schema, API routes, admin dashboard, store)
-- Added `telegramBotToken` and `telegramChatId` to settings API valid keys
-- Created `/src/lib/telegram.ts` - Telegram helper utility with:
-  - `sendTelegramNotification()` - Sends formatted notification messages
-  - `testTelegramConnection()` - Tests bot token and chat ID
-  - Rich Markdown message formatting with emoji status indicators
-  - Support for both new transaction and status update notifications
-- Created `/src/app/api/telegram/route.ts` - API endpoint for testing Telegram connection
-- Integrated Telegram notifications into order creation (POST /api/orders):
-  - Sends notification on new order with full transaction details
-  - Fire-and-forget pattern (doesn't block response)
-- Integrated Telegram notifications into order status updates (PUT /api/orders/[id]):
-  - Sends notification when status changes (e.g., pending → processing → success)
-  - Shows previous status → new status transition
-- Added Telegram Integration tab to Admin Dashboard:
-  - Status card showing connected/not configured state
-  - Bot Token input (password field for security)
-  - Admin Chat ID input
-  - Save Settings button with success feedback
-  - Test Connection button with result display
-  - Step-by-step setup guide (4 steps with neubrutalism styling)
-  - Notification preview showing example Telegram message
-- Updated Zustand store Settings interface with telegramBotToken and telegramChatId
-- Added new icons to lucide imports (Send, Bot, Check, Wifi, WifiOff)
+- Read and analyzed existing project files (schema, store, admin dashboard, API routes, telegram library)
+- Found existing basic Telegram integration (notification-only) already in place
+- Created Telegram Bot mini-service at `/home/z/my-project/mini-services/telegram-bot/`
+  - Polling-based bot (no webhook needed, works in sandbox)
+  - Full command handler: /start, /help, /transaksi, /transaksi_pending, /transaksi_sukses, /cek_transaksi, /users, /user_detail, /dashboard, /produk
+  - Callback query handler for inline buttons (approve, reject, detail, user_detail, commands)
+  - Inline keyboard support for interactive bot UI
+  - Photo sending capability for product images
+  - Account stock auto-delivery on approve (same logic as admin panel)
+  - Health check endpoint on port 3002
+  - Auto-detects settings changes and starts polling when configured
+- Enhanced `/home/z/my-project/src/lib/telegram.ts`:
+  - Added inline keyboard support for approve/reject buttons on new transaction notifications
+  - Added photo sending capability (sendPhoto via Telegram Bot API)
+  - Added `sendTelegramUserActivity` function for user login/register notifications
+  - Added `getTelegramBotInfo` function for bot status checking
+  - Improved message formatting with delivery info on status updates
+- Created `/home/z/my-project/src/app/api/telegram/bot-status/route.ts`:
+  - GET endpoint that checks bot info from Telegram API
+  - Checks bot service health via localhost:3002/health
+  - Returns combined status info to admin panel
+- Updated `/home/z/my-project/src/app/api/orders/route.ts`:
+  - Added productImageUrl and orderId to Telegram notification data
+  - Enables inline approve/reject buttons on new order notifications
+- Updated `/home/z/my-project/src/app/api/orders/[id]/route.ts`:
+  - Added productImageUrl and orderId to status update notifications
+- Updated `/home/z/my-project/src/app/api/users/login/route.ts`:
+  - Added Telegram user activity notification on login
+- Updated `/home/z/my-project/src/app/api/users/register/route.ts`:
+  - Added Telegram user activity notification on registration
+- Updated TelegramTab in AdminDashboard:
+  - Added bot status card with live service status indicator
+  - Added refresh button for bot status
+  - Added bot commands reference section
+  - Enhanced notification preview with inline buttons demo
+  - Updated setup guide to include /start step
 
 Stage Summary:
-- Full Telegram Bot integration implemented for real-time admin notifications
-- Notifications sent automatically on order creation and status changes
-- Admin panel has dedicated Telegram settings tab with neubrutalism design
-- Settings stored in database via existing Settings model
-- Fire-and-forget pattern ensures no performance impact on website
-- Lint passes cleanly
+- Full Telegram Bot Admin Control system implemented
+- Bot commands: /start, /help, /transaksi, /transaksi_pending, /transaksi_sukses, /cek_transaksi, /users, /user_detail, /dashboard, /produk
+- Inline buttons: ✅ Approve, ❌ Reject, 📋 Detail on transaction notifications
+- Bot auto-approves with account stock delivery (premium) or download link (digital)
+- User activity notifications (login, register) sent to admin Telegram
+- Admin panel Telegram tab shows bot status, commands reference, and setup guide
+- Bot service runs on port 3002 with health check endpoint
+- All features are real-time and synchronized with database
