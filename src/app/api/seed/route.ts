@@ -169,14 +169,14 @@ export async function POST() {
     const defaultPaymentMethods = [
       { type: 'qris', name: 'QRIS', icon: '📱', imageUrl: '', color: '#7CFF7C', enabled: true, order: 0 },
       { type: 'ewallet', name: 'DANA', icon: '💙', accountNo: '', color: '#6CB4EE', enabled: true, order: 1 },
-      { type: 'ewallet', name: 'OVO', icon: '💜', accountNo: '', color: '#C89EFF', enabled: false, order: 2 },
-      { type: 'ewallet', name: 'GoPay', icon: '💚', accountNo: '', color: '#7CFF7C', enabled: false, order: 3 },
-      { type: 'ewallet', name: 'ShopeePay', icon: '🧡', accountNo: '', color: '#FFB347', enabled: false, order: 4 },
+      { type: 'ewallet', name: 'OVO', icon: '💜', accountNo: '', color: '#C89EFF', enabled: true, order: 2 },
+      { type: 'ewallet', name: 'GoPay', icon: '💚', accountNo: '', color: '#7CFF7C', enabled: true, order: 3 },
+      { type: 'ewallet', name: 'ShopeePay', icon: '🧡', accountNo: '', color: '#FFB347', enabled: true, order: 4 },
       { type: 'bank', name: 'BCA', icon: '🏦', accountNo: '', accountName: '', color: '#6CB4EE', enabled: true, order: 5 },
       { type: 'bank', name: 'BRI', icon: '🏦', accountNo: '', accountName: '', color: '#FF6B9D', enabled: true, order: 6 },
-      { type: 'bank', name: 'BNI', icon: '🏦', accountNo: '', accountName: '', color: '#FFB347', enabled: false, order: 7 },
-      { type: 'bank', name: 'SeaBank', icon: '🏦', accountNo: '', accountName: '', color: '#C89EFF', enabled: false, order: 8 },
-      { type: 'bank', name: 'Mandiri', icon: '🏦', accountNo: '', accountName: '', color: '#FFE156', enabled: false, order: 9 },
+      { type: 'bank', name: 'BNI', icon: '🏦', accountNo: '', accountName: '', color: '#FFB347', enabled: true, order: 7 },
+      { type: 'bank', name: 'SeaBank', icon: '🏦', accountNo: '', accountName: '', color: '#C89EFF', enabled: true, order: 8 },
+      { type: 'bank', name: 'Mandiri', icon: '🏦', accountNo: '', accountName: '', color: '#FFE156', enabled: true, order: 9 },
     ]
 
     for (const method of defaultPaymentMethods) {
