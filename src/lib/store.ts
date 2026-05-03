@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type ViewType = 'store' | 'product-detail' | 'admin-login' | 'admin' | 'cek-transaksi'
+export type ViewType = 'store' | 'product-detail' | 'cek-transaksi'
 
 interface Settings {
   siteName: string
@@ -77,9 +77,13 @@ interface Order {
   productId: string
   variantId: string
   status: string
+  accountEmail?: string | null
+  accountPassword?: string | null
+  accountInfo?: string | null
+  downloadLink?: string | null
   createdAt: string
   updatedAt: string
-  product?: { id: string; name: string; imageUrl: string | null }
+  product?: { id: string; name: string; imageUrl: string | null; type?: string; downloadUrl?: string | null }
   variant?: { id: string; name: string; duration: number; price: number }
 }
 

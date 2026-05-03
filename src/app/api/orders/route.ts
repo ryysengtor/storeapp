@@ -14,14 +14,10 @@ function generateTransactionCode(): string {
 export async function GET() {
   try {
     const orders = await db.order.findMany({
-      include: {
-        // We can't directly include product/variant from Order since they're not relations
-        // But we can fetch and join manually or adjust schema
-      },
       orderBy: { createdAt: 'desc' },
     })
 
-    // Enrich orders with product and variant info
+    // Enrich orders with product, variant, and account delivery info
     const enrichedOrders = await Promise.all(
       orders.map(async (order) => {
         const product = await db.product.findUnique({
@@ -36,6 +32,8 @@ export async function GET() {
           ...order,
           product,
           variant,
+          // Account delivery info is already on the order model
+          // (accountEmail, accountPassword, accountInfo, downloadLink)
         }
       })
     )

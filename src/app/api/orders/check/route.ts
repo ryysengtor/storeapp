@@ -34,10 +34,24 @@ export async function GET(request: Request) {
       select: { id: true, name: true, duration: true, price: true },
     })
 
-    // Only include download link if product is digital AND status is "success"
-    const isDigitalProduct = product?.type === 'digital'
     const isOrderSuccess = order.status === 'success'
-    const downloadLink = (isDigitalProduct && isOrderSuccess && product?.downloadUrl) ? product.downloadUrl : null
+
+    // Determine account credentials (only for premium products with success status)
+    let accountCredentials: { accountEmail: string; accountPassword: string; accountInfo: string | null } | null = null
+    if (product?.type === 'premium' && isOrderSuccess) {
+      accountCredentials = {
+        accountEmail: order.accountEmail ?? '',
+        accountPassword: order.accountPassword ?? '',
+        accountInfo: order.accountInfo ?? null,
+      }
+    }
+
+    // Determine download link (for digital products with success status)
+    let downloadLink: string | null = null
+    if (product?.type === 'digital' && isOrderSuccess) {
+      // Prefer order-level downloadLink, fallback to product downloadUrl
+      downloadLink = order.downloadLink ?? product.downloadUrl ?? null
+    }
 
     return NextResponse.json({
       ...order,
@@ -48,6 +62,7 @@ export async function GET(request: Request) {
         type: product.type,
       } : null,
       variant,
+      accountCredentials,
       downloadLink,
     })
   } catch (error) {

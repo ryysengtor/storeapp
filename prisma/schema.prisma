@@ -38,6 +38,7 @@ model Product {
   category    Category?     @relation(fields: [categoryId], references: [id])
   badges      ProductBadge[]
   variants    Variant[]
+  accountStock AccountStock[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 }
@@ -62,17 +63,38 @@ model Variant {
   updatedAt DateTime @updatedAt
 }
 
+model AccountStock {
+  id        String   @id @default(cuid())
+  email     String
+  password  String
+  info      String?  // Additional access info
+  isUsed    Boolean  @default(false)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderId   String?  @unique // Assigned to which order
+  order     Order?   @relation(fields: [orderId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Order {
-  id              String   @id @default(cuid())
-  transactionCode String   @unique
+  id              String        @id @default(cuid())
+  transactionCode String        @unique
   customerName    String
   customerPhone   String
   paymentMethod   String
   productId       String
   variantId       String
-  status          String   @default("pending")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  status          String        @default("pending") // pending, processing, success, cancelled
+  // Account delivery fields (for premium app products)
+  accountEmail    String?
+  accountPassword String?
+  accountInfo     String?
+  // For digital products
+  downloadLink    String?
+  assignedAccount AccountStock?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 }
 
 model Setting {

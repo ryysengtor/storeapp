@@ -59,31 +59,14 @@ export default function StoreHeader() {
             </button>
           )}
 
-          {adminToken ? (
-            <button
-              onClick={() => {
-                if (currentView === 'admin') {
-                  setCurrentView('store')
-                } else {
-                  setCurrentView('admin')
-                }
-              }}
-              className={`px-4 py-2 text-sm flex items-center gap-2 ${
-                currentView === 'admin' ? 'neu-btn-pink' : 'neu-btn'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-              <span className="hidden sm:inline">Admin Panel</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => setCurrentView('admin-login')}
-              className="neu-btn-outline px-3 py-2 text-sm flex items-center gap-2"
-            >
-              <Shield className="w-4 h-4" />
-              <span className="hidden sm:inline">Admin</span>
-            </button>
-          )}
+          {/* Admin link - always visible, links to /admin page */}
+          <a
+            href="/admin"
+            className={adminToken ? 'neu-btn px-4 py-2 text-sm flex items-center gap-2' : 'neu-btn-outline px-3 py-2 text-sm flex items-center gap-2'}
+          >
+            {adminToken ? <Settings className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
+            <span className="hidden sm:inline">{adminToken ? 'Admin Panel' : 'Admin'}</span>
+          </a>
         </div>
       </div>
     </header>

@@ -33,12 +33,65 @@ export async function PUT(
       )
     }
 
+    // Prepare update data
+    const updateData: Record<string, unknown> = { status }
+    let warning: string | null = null
+
+    // When status changes to 'success', handle account delivery
+    if (status === 'success') {
+      const product = await db.product.findUnique({
+        where: { id: existing.productId },
+      })
+
+      if (product) {
+        if (product.type === 'premium') {
+          // Find an unused account stock for this product
+          const availableAccount = await db.accountStock.findFirst({
+            where: {
+              productId: product.id,
+              isUsed: false,
+            },
+          })
+
+          if (availableAccount) {
+            // Assign the account stock to this order
+            await db.accountStock.update({
+              where: { id: availableAccount.id },
+              data: {
+                isUsed: true,
+                orderId: existing.id,
+              },
+            })
+
+            // Set account credentials on the order
+            updateData.accountEmail = availableAccount.email
+            updateData.accountPassword = availableAccount.password
+            updateData.accountInfo = availableAccount.info
+          } else {
+            warning = 'No available account stock for this product. Order marked as success but no account was assigned.'
+          }
+        } else if (product.type === 'digital') {
+          // Set download link from product
+          if (product.downloadUrl) {
+            updateData.downloadLink = product.downloadUrl
+          } else {
+            warning = 'No download URL configured for this digital product. Order marked as success but no download link was set.'
+          }
+        }
+      }
+    }
+
     const order = await db.order.update({
       where: { id },
-      data: { status },
+      data: updateData,
     })
 
-    return NextResponse.json(order)
+    const response: Record<string, unknown> = { ...order }
+    if (warning) {
+      response.warning = warning
+    }
+
+    return NextResponse.json(response)
   } catch (error) {
     console.error('Failed to update order:', error)
     return NextResponse.json(

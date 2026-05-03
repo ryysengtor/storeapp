@@ -15,6 +15,10 @@ import {
   Loader2,
   Download,
   ExternalLink,
+  KeyRound,
+  Mail,
+  Lock,
+  Copy,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -51,6 +55,7 @@ export default function CekTransaksi() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [error, setError] = useState('')
+  const [copiedField, setCopiedField] = useState<string | null>(null)
 
   const handleCheck = async () => {
     if (!code.trim()) return
@@ -74,7 +79,15 @@ export default function CekTransaksi() {
     }
   }
 
+  const copyToClipboard = (text: string, field: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedField(field)
+    setTimeout(() => setCopiedField(null), 2000)
+  }
+
   const isDigitalProduct = result?.product?.type === 'digital'
+  const isPremiumProduct = result?.product?.type === 'premium'
+  const isOrderSuccess = result?.status === 'success'
 
   return (
     <div className="max-w-lg mx-auto px-4 py-8">
@@ -148,6 +161,90 @@ export default function CekTransaksi() {
               </div>
             </div>
 
+            {/* Account Credentials - for premium products with success status */}
+            {isPremiumProduct && isOrderSuccess && result.accountCredentials && (
+              <div className="bg-neu-green/15 border-3 border-neu-green rounded-xl p-5">
+                <div className="w-14 h-14 bg-neu-green border-3 border-[#1a1a1a] rounded-full flex items-center justify-center mx-auto shadow-[3px_3px_0_0_#1a1a1a] mb-3">
+                  <KeyRound className="w-7 h-7 text-[#1a1a1a]" />
+                </div>
+                <p className="font-black text-lg text-center">Akun Premium Tersedia!</p>
+                <p className="text-xs text-muted-foreground font-semibold mt-1 mb-4 text-center">
+                  Pembayaran telah dikonfirmasi. Berikut data akun premium Anda:
+                </p>
+
+                <div className="space-y-2.5">
+                  {/* Email */}
+                  <div className="bg-white border-2 border-[#1a1a1a] rounded-lg p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Mail className="w-4 h-4 text-gray-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold text-muted-foreground">Email</p>
+                        <p className="text-sm font-black truncate">{result.accountCredentials.accountEmail}</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => copyToClipboard(result.accountCredentials.accountEmail, 'email')}
+                      className="p-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
+                      title="Salin email"
+                    >
+                      <Copy className="w-4 h-4 text-gray-400" />
+                    </button>
+                  </div>
+
+                  {/* Password */}
+                  <div className="bg-white border-2 border-[#1a1a1a] rounded-lg p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Lock className="w-4 h-4 text-gray-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold text-muted-foreground">Password</p>
+                        <p className="text-sm font-black truncate">{result.accountCredentials.accountPassword}</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => copyToClipboard(result.accountCredentials.accountPassword, 'password')}
+                      className="p-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
+                      title="Salin password"
+                    >
+                      <Copy className="w-4 h-4 text-gray-400" />
+                    </button>
+                  </div>
+
+                  {/* Additional Info */}
+                  {result.accountCredentials.accountInfo && (
+                    <div className="bg-white border-2 border-[#1a1a1a] rounded-lg p-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <AlertCircle className="w-4 h-4 text-gray-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold text-muted-foreground">Info Tambahan</p>
+                          <p className="text-sm font-black truncate">{result.accountCredentials.accountInfo}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => copyToClipboard(result.accountCredentials.accountInfo, 'info')}
+                        className="p-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
+                        title="Salin info"
+                      >
+                        <Copy className="w-4 h-4 text-gray-400" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {copiedField && (
+                  <p className="text-xs font-bold text-neu-green text-center mt-3">
+                    ✓ {copiedField === 'email' ? 'Email' : copiedField === 'password' ? 'Password' : 'Info'} berhasil disalin!
+                  </p>
+                )}
+
+                <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 mt-3">
+                  <p className="text-xs font-semibold text-muted-foreground flex items-start gap-2">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    Jangan bagikan data akun ini kepada siapapun. Simpan dengan baik.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Download link - only for digital products with success status */}
             {result.downloadLink && (
               <div className="bg-neu-green/15 border-3 border-neu-green rounded-xl p-5 text-center">
@@ -171,8 +268,26 @@ export default function CekTransaksi() {
               </div>
             )}
 
+            {/* Premium product but not yet approved */}
+            {isPremiumProduct && !isOrderSuccess && (
+              <div className="bg-neu-yellow/15 border-2 border-neu-yellow rounded-xl p-4 flex items-start gap-3">
+                <KeyRound className="w-5 h-5 text-neu-orange shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-black text-sm">Produk Aplikasi Premium</p>
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                    {result.status === 'pending' 
+                      ? 'Data akun premium akan tersedia setelah pembayaran dikonfirmasi oleh admin.'
+                      : result.status === 'processing'
+                      ? 'Pesanan sedang diproses. Data akun premium akan diberikan setelah admin menyetujui pesanan Anda.'
+                      : 'Data akun premium akan tersedia setelah transaksi disetujui.'
+                    }
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Digital product but not yet approved */}
-            {isDigitalProduct && result.status !== 'success' && result.status !== 'completed' && (
+            {isDigitalProduct && !isOrderSuccess && (
               <div className="bg-neu-yellow/15 border-2 border-neu-yellow rounded-xl p-4 flex items-start gap-3">
                 <Download className="w-5 h-5 text-neu-orange shrink-0 mt-0.5" />
                 <div>
@@ -227,6 +342,11 @@ export default function CekTransaksi() {
                       <Download className="w-2.5 h-2.5" /> Digital
                     </span>
                   )}
+                  {result.product?.type === 'premium' && (
+                    <span className="neu-badge bg-neu-yellow text-[#1a1a1a] text-[9px] mt-0.5">
+                      <KeyRound className="w-2.5 h-2.5" /> Premium
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -263,9 +383,9 @@ export default function CekTransaksi() {
             <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground" />
               <p className="text-xs font-semibold text-muted-foreground">
-                {isDigitalProduct 
-                  ? 'Untuk produk digital, link download hanya akan muncul setelah admin menyetujui transaksi Anda. Hubungi admin melalui WhatsApp jika ada pertanyaan.'
-                  : 'Jika ada pertanyaan tentang pesanan Anda, silakan hubungi admin melalui WhatsApp dengan menyertakan kode transaksi.'
+                {isPremiumProduct 
+                  ? 'Untuk produk aplikasi premium, data akun (email & password) hanya akan muncul setelah admin menyetujui transaksi Anda. Hubungi admin melalui WhatsApp jika ada pertanyaan.'
+                  : 'Untuk produk digital, link download hanya akan muncul setelah admin menyetujui transaksi Anda. Hubungi admin melalui WhatsApp jika ada pertanyaan.'
                 }
               </p>
             </div>
