@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type ViewType = 'store' | 'product-detail' | 'admin-login' | 'admin'
+export type ViewType = 'store' | 'product-detail' | 'admin-login' | 'admin' | 'cek-transaksi'
 
 interface Settings {
   siteName: string
@@ -11,6 +11,10 @@ interface Settings {
   bannerUrl: string
   logoUrl: string
   qrisImageUrl: string
+  themeMode: string
+  themePrimaryColor: string
+  themeBackgroundColor: string
+  themeAccentColor: string
 }
 
 interface Badge {
@@ -77,6 +81,17 @@ interface Order {
   variant?: { id: string; name: string; duration: number; price: number }
 }
 
+interface Banner {
+  id: string
+  imageUrl: string
+  title: string | null
+  link: string | null
+  order: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 interface StoreState {
   // View management
   currentView: ViewType
@@ -111,6 +126,11 @@ interface StoreState {
   setOrders: (orders: Order[]) => void
   fetchOrders: () => Promise<void>
 
+  // Banners
+  banners: Banner[]
+  setBanners: (banners: Banner[]) => void
+  fetchBanners: () => Promise<void>
+
   // Settings
   settings: Settings
   setSettings: (settings: Settings) => void
@@ -143,6 +163,10 @@ const defaultSettings: Settings = {
   bannerUrl: '',
   logoUrl: '',
   qrisImageUrl: '',
+  themeMode: 'light',
+  themePrimaryColor: '#FFE156',
+  themeBackgroundColor: '#FFF8E7',
+  themeAccentColor: '#FF6B9D',
 }
 
 export const useStore = create<StoreState>((set, get) => ({
@@ -226,6 +250,21 @@ export const useStore = create<StoreState>((set, get) => ({
       }
     } catch (error) {
       console.error('Failed to fetch orders:', error)
+    }
+  },
+
+  // Banners
+  banners: [],
+  setBanners: (banners) => set({ banners }),
+  fetchBanners: async () => {
+    try {
+      const res = await fetch('/api/banners')
+      if (res.ok) {
+        const data = await res.json()
+        set({ banners: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch banners:', error)
     }
   },
 

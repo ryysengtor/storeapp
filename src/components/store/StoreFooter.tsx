@@ -1,10 +1,10 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { MessageCircle, Instagram, Twitter, Facebook, Heart } from 'lucide-react'
+import { MessageCircle, Instagram, Twitter, Facebook, Heart, Search } from 'lucide-react'
 
 export default function StoreFooter() {
-  const { settings } = useStore()
+  const { settings, setCurrentView } = useStore()
 
   return (
     <footer className="mt-auto bg-[#1a1a1a] text-white border-t-4 border-neu-yellow">
@@ -23,15 +23,22 @@ export default function StoreFooter() {
             </p>
           </div>
 
-          {/* Contact */}
+          {/* Quick Links */}
           <div>
-            <h4 className="font-black mb-3">📞 Kontak</h4>
+            <h4 className="font-black mb-3">🔗 Cepat</h4>
+            <button
+              onClick={() => { setCurrentView('cek-transaksi'); window.scrollTo(0, 0) }}
+              className="flex items-center gap-2 text-sm text-gray-400 hover:text-neu-green transition-colors font-semibold"
+            >
+              <Search className="w-4 h-4" />
+              Cek Status Transaksi
+            </button>
             {settings.whatsappNumber && (
               <a
                 href={`https://wa.me/${settings.whatsappNumber}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-gray-400 hover:text-neu-green transition-colors font-semibold"
+                className="flex items-center gap-2 text-sm text-gray-400 hover:text-neu-green transition-colors font-semibold mt-2"
               >
                 <MessageCircle className="w-4 h-4" />
                 WhatsApp Admin
@@ -44,32 +51,17 @@ export default function StoreFooter() {
             <h4 className="font-black mb-3">🌐 Sosial Media</h4>
             <div className="flex gap-3">
               {settings.socialInstagram && (
-                <a
-                  href={`https://instagram.com/${settings.socialInstagram.replace('@', '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 bg-neu-pink border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform"
-                >
+                <a href={`https://instagram.com/${settings.socialInstagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-neu-pink border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform">
                   <Instagram className="w-5 h-5 text-white" />
                 </a>
               )}
               {settings.socialTwitter && (
-                <a
-                  href={`https://twitter.com/${settings.socialTwitter.replace('@', '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 bg-neu-blue border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform"
-                >
+                <a href={`https://twitter.com/${settings.socialTwitter.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-neu-blue border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform">
                   <Twitter className="w-5 h-5 text-white" />
                 </a>
               )}
               {settings.socialFacebook && (
-                <a
-                  href={`https://facebook.com/${settings.socialFacebook}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 bg-neu-purple border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform"
-                >
+                <a href={`https://facebook.com/${settings.socialFacebook}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-neu-purple border-2 border-white rounded-lg flex items-center justify-center hover:scale-110 transition-transform">
                   <Facebook className="w-5 h-5 text-white" />
                 </a>
               )}

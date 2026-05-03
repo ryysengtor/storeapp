@@ -77,6 +77,39 @@
   --chart-3: #7CFF7C;
   --chart-4: #6CB4EE;
   --chart-5: #C89EFF;
+  --theme-primary: #FFE156;
+  --theme-bg: #FFF8E7;
+  --theme-accent: #FF6B9D;
+  --theme-text: #1a1a1a;
+  --theme-card-bg: #ffffff;
+  --theme-card-border: #1a1a1a;
+}
+
+/* Dark mode overrides */
+.dark {
+  --background: #1a1a2e;
+  --foreground: #e0e0e0;
+  --card: #2a2a3e;
+  --card-foreground: #e0e0e0;
+  --popover: #2a2a3e;
+  --popover-foreground: #e0e0e0;
+  --primary: #e0e0e0;
+  --primary-foreground: #1a1a2e;
+  --secondary: #3a3a5e;
+  --secondary-foreground: #e0e0e0;
+  --muted: #2a2a3e;
+  --muted-foreground: #999;
+  --accent: #FF6B9D;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FF6B6B;
+  --destructive-foreground: #FFFFFF;
+  --border: #3a3a4e;
+  --input: #2a2a3e;
+  --ring: #3a3a4e;
+  --theme-bg: #1a1a2e;
+  --theme-text: #e0e0e0;
+  --theme-card-bg: #2a2a3e;
+  --theme-card-border: #3a3a4e;
 }
 
 @layer base {
@@ -90,122 +123,123 @@
 
 /* Neubrutalism utility classes */
 .neu-card {
-  background: white;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-card-bg, white);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 12px;
-  box-shadow: 5px 5px 0px 0px #1a1a1a;
+  box-shadow: 5px 5px 0px 0px var(--theme-card-border, #1a1a1a);
   transition: all 0.2s ease;
 }
 
 .neu-card:hover {
-  box-shadow: 7px 7px 0px 0px #1a1a1a;
+  box-shadow: 7px 7px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-2px, -2px);
 }
 
 .neu-card-static {
-  background: white;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-card-bg, white);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 12px;
-  box-shadow: 5px 5px 0px 0px #1a1a1a;
+  box-shadow: 5px 5px 0px 0px var(--theme-card-border, #1a1a1a);
 }
 
 .neu-btn {
-  background: #FFE156;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-primary, #FFE156);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 700;
   transition: all 0.15s ease;
   cursor: pointer;
 }
 
 .neu-btn:hover {
-  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  box-shadow: 6px 6px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-2px, -2px);
 }
 
 .neu-btn:active {
-  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  box-shadow: 1px 1px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(3px, 3px);
 }
 
 .neu-btn-pink {
-  background: #FF6B9D;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-accent, #FF6B9D);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 700;
   transition: all 0.15s ease;
   cursor: pointer;
 }
 
 .neu-btn-pink:hover {
-  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  box-shadow: 6px 6px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-2px, -2px);
 }
 
 .neu-btn-pink:active {
-  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  box-shadow: 1px 1px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(3px, 3px);
 }
 
 .neu-btn-green {
   background: #7CFF7C;
-  border: 3px solid #1a1a1a;
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 700;
   transition: all 0.15s ease;
   cursor: pointer;
 }
 
 .neu-btn-green:hover {
-  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  box-shadow: 6px 6px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-2px, -2px);
 }
 
 .neu-btn-green:active {
-  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  box-shadow: 1px 1px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(3px, 3px);
 }
 
 .neu-btn-outline {
-  background: white;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-card-bg, white);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 700;
   transition: all 0.15s ease;
   cursor: pointer;
 }
 
 .neu-btn-outline:hover {
-  background: #f5f0e8;
-  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  background: var(--muted, #f5f0e8);
+  box-shadow: 6px 6px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-2px, -2px);
 }
 
 .neu-btn-outline:active {
-  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  box-shadow: 1px 1px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(3px, 3px);
 }
 
 .neu-input {
-  background: white;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-card-bg, white);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 3px 3px 0px 0px #1a1a1a;
+  box-shadow: 3px 3px 0px 0px var(--theme-card-border, #1a1a1a);
   transition: all 0.15s ease;
   outline: none;
+  color: var(--foreground);
 }
 
 .neu-input:focus {
-  box-shadow: 5px 5px 0px 0px #1a1a1a;
+  box-shadow: 5px 5px 0px 0px var(--theme-card-border, #1a1a1a);
   transform: translate(-1px, -1px);
 }
 
 .neu-badge {
-  border: 2px solid #1a1a1a;
+  border: 2px solid var(--theme-card-border, #1a1a1a);
   border-radius: 8px;
   font-weight: 700;
   font-size: 0.75rem;
@@ -231,14 +265,14 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #f5f0e8;
+  background: var(--muted, #f5f0e8);
   border-radius: 4px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #1a1a1a;
+  background: var(--foreground, #1a1a1a);
   border-radius: 4px;
-  border: 2px solid #f5f0e8;
+  border: 2px solid var(--muted, #f5f0e8);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
@@ -247,18 +281,18 @@
 
 /* Tab active state */
 .neu-tab-active {
-  background: #FFE156;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-primary, #FFE156);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 700;
 }
 
 .neu-tab-inactive {
-  background: white;
-  border: 3px solid #1a1a1a;
+  background: var(--theme-card-bg, white);
+  border: 3px solid var(--theme-card-border, #1a1a1a);
   border-radius: 10px;
-  box-shadow: 2px 2px 0px 0px #1a1a1a;
+  box-shadow: 2px 2px 0px 0px var(--theme-card-border, #1a1a1a);
   font-weight: 600;
   opacity: 0.7;
   transition: all 0.15s ease;
@@ -266,7 +300,7 @@
 
 .neu-tab-inactive:hover {
   opacity: 1;
-  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px 0px var(--theme-card-border, #1a1a1a);
 }
 
 /* Product color themes */
@@ -277,3 +311,13 @@
 .product-disney { background: #113CCF; }
 .product-adobe { background: #FF0000; }
 .product-default { background: #FFE156; }
+
+/* Carousel slide transition */
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.carousel-slide-enter {
+  animation: slideIn 0.5s ease forwards;
+}

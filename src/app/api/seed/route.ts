@@ -10,6 +10,7 @@ export async function POST() {
     await db.product.deleteMany()
     await db.badge.deleteMany()
     await db.category.deleteMany()
+    await db.banner.deleteMany()
     await db.paymentMethod.deleteMany()
     await db.setting.deleteMany()
     await db.admin.deleteMany()
@@ -159,6 +160,10 @@ export async function POST() {
       { key: 'bannerUrl', value: '' },
       { key: 'logoUrl', value: '' },
       { key: 'qrisImageUrl', value: '' },
+      { key: 'themeMode', value: 'light' },
+      { key: 'themePrimaryColor', value: '#FFE156' },
+      { key: 'themeBackgroundColor', value: '#FFF8E7' },
+      { key: 'themeAccentColor', value: '#FF6B9D' },
     ]
 
     for (const setting of defaultSettings) {

@@ -41,6 +41,10 @@ export async function PUT(request: Request) {
       'bannerUrl',
       'logoUrl',
       'qrisImageUrl',
+      'themeMode',
+      'themePrimaryColor',
+      'themeBackgroundColor',
+      'themeAccentColor',
     ]
 
     const updates = Object.entries(body).filter(([key]) => validKeys.includes(key))

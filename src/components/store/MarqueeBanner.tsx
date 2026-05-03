@@ -19,30 +19,16 @@ export default function MarqueeBanner() {
   ]
 
   return (
-    <div>
-      {/* Banner image */}
-      {settings.bannerUrl && (
-        <div className="border-b-3 border-[#1a1a1a]">
-          <img
-            src={settings.bannerUrl}
-            alt="Store Banner"
-            className="w-full h-32 sm:h-48 md:h-56 object-cover"
-          />
-        </div>
-      )}
-
-      {/* Marquee */}
-      <div className="bg-neu-yellow border-b-3 border-t-3 border-[#1a1a1a] overflow-hidden">
-        <div className="py-2.5 flex animate-marquee whitespace-nowrap">
-          {[...items, ...items].map((item, index) => (
-            <span
-              key={index}
-              className="mx-6 text-sm font-bold text-[#1a1a1a] flex items-center gap-2"
-            >
-              {item}
-            </span>
-          ))}
-        </div>
+    <div className="bg-[var(--theme-primary,#FFE156)] border-b-3 border-t-3 border-[var(--theme-card-border,#1a1a1a)] overflow-hidden">
+      <div className="py-2.5 flex animate-marquee whitespace-nowrap">
+        {[...items, ...items].map((item, index) => (
+          <span
+            key={index}
+            className="mx-6 text-sm font-bold text-[var(--theme-card-border,#1a1a1a)] flex items-center gap-2"
+          >
+            {item}
+          </span>
+        ))}
       </div>
     </div>
   )
