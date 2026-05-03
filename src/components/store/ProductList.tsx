@@ -1,13 +1,24 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { useState, useMemo, useEffect } from 'react'
+import { useMemo, useEffect } from 'react'
 import ProductCard from './ProductCard'
 import { Search, Sparkles, TrendingUp, X } from 'lucide-react'
 
-export default function ProductList() {
+function ProductSkeleton() {
+  return (
+    <div className="neu-card-static overflow-hidden animate-pulse">
+      <div className="aspect-square bg-gray-200 border-b-3 border-[#1a1a1a]" />
+      <div className="p-3 space-y-2">
+        <div className="h-4 bg-gray-200 rounded w-3/4" />
+        <div className="h-3 bg-gray-100 rounded w-1/2" />
+      </div>
+    </div>
+  )
+}
+
+export default function ProductList({ initialized }: { initialized: boolean }) {
   const { products, categories, activeCategory, setActiveCategory, searchQuery, setSearchQuery, fetchCategories } = useStore()
-  const [showFilters, setShowFilters] = useState(false)
 
   useEffect(() => {
     fetchCategories()
@@ -33,7 +44,6 @@ export default function ProductList() {
   }, [products, activeCategory, searchQuery])
 
   const featuredProducts = filteredProducts.filter((p) => p.badges?.length > 0)
-  const regularProducts = filteredProducts.filter((p) => !p.badges?.length)
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
@@ -99,42 +109,58 @@ export default function ProductList() {
         </div>
       )}
 
-      {/* Featured Products */}
-      {featuredProducts.length > 0 && !activeCategory && !searchQuery && (
-        <div className="mb-8">
-          <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="w-5 h-5 text-neu-pink" />
-            <h3 className="text-lg font-black">Produk Unggulan</h3>
+      {/* Loading State */}
+      {!initialized ? (
+        <div>
+          <div className="mb-4">
+            <h3 className="text-lg font-black mb-4">Memuat Produk...</h3>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ProductSkeleton key={i} />
             ))}
           </div>
         </div>
-      )}
-
-      {/* All Products */}
-      <div className="mb-4">
-        <h3 className="text-lg font-black mb-4">
-          {activeCategory || searchQuery ? 'Hasil Pencarian' : 'Semua Produk'}
-        </h3>
-      </div>
-
-      {filteredProducts.length === 0 ? (
-        <div className="neu-card-static p-12 text-center">
-          <p className="text-5xl mb-4">🔍</p>
-          <p className="text-xl font-black">Produk Tidak Ditemukan</p>
-          <p className="text-sm text-muted-foreground font-semibold mt-2">
-            Coba ubah kata kunci atau filter kategori
-          </p>
-        </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {(activeCategory || searchQuery ? filteredProducts : [...regularProducts, ...featuredProducts.slice(3)]).map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          {/* Featured Products - only show on main page (no filter/search) */}
+          {featuredProducts.length > 0 && !activeCategory && !searchQuery && (
+            <div className="mb-8">
+              <div className="flex items-center gap-2 mb-4">
+                <TrendingUp className="w-5 h-5 text-neu-pink" />
+                <h3 className="text-lg font-black">Produk Unggulan</h3>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {featuredProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* All Products */}
+          <div className="mb-4">
+            <h3 className="text-lg font-black mb-4">
+              {activeCategory || searchQuery ? 'Hasil Pencarian' : 'Semua Produk'}
+            </h3>
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="neu-card-static p-12 text-center">
+              <p className="text-5xl mb-4">🔍</p>
+              <p className="text-xl font-black">Produk Tidak Ditemukan</p>
+              <p className="text-sm text-muted-foreground font-semibold mt-2">
+                Coba ubah kata kunci atau filter kategori
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {filteredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

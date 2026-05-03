@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '@/lib/store'
 import StoreHeader from '@/components/store/StoreHeader'
 import MarqueeBanner from '@/components/store/MarqueeBanner'
@@ -11,14 +11,23 @@ import AdminPanel from '@/components/store/AdminPanel'
 import StoreFooter from '@/components/store/StoreFooter'
 
 export default function HomePage() {
-  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, adminToken } = useStore()
+  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, adminToken, setIsLoading, isLoading } = useStore()
+  const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
-    fetchProducts()
-    fetchCategories()
-    fetchBadges()
-    fetchSettings()
-    fetchPaymentMethods()
+    const init = async () => {
+      setIsLoading(true)
+      await Promise.all([
+        fetchProducts(),
+        fetchCategories(),
+        fetchBadges(),
+        fetchSettings(),
+        fetchPaymentMethods(),
+      ])
+      setIsLoading(false)
+      setInitialized(true)
+    }
+    init()
   }, [])
 
   return (
@@ -27,7 +36,7 @@ export default function HomePage() {
       <MarqueeBanner />
 
       <main className="flex-1">
-        {currentView === 'store' && <ProductList />}
+        {currentView === 'store' && <ProductList initialized={initialized} />}
         {currentView === 'product-detail' && <ProductDetail />}
         {currentView === 'admin-login' && <AdminLogin />}
         {currentView === 'admin' && adminToken && <AdminPanel />}
