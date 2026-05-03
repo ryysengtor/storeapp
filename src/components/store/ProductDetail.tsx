@@ -1,11 +1,10 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { formatPrice, getProductColor, getProductIcon } from './ProductCard'
 import {
   ArrowLeft,
-  CreditCard,
   MessageCircle,
   CheckCircle,
   Shield,
@@ -15,7 +14,6 @@ import {
   Download,
   FileDigit,
 } from 'lucide-react'
-import { useRef, useCallback } from 'react'
 
 export default function ProductDetail() {
   const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId } = useStore()
@@ -29,10 +27,29 @@ export default function ProductDetail() {
   const [qrisLoading, setQrisLoading] = useState(false)
   const qrisImgRef = useRef<HTMLImageElement>(null)
 
+  useEffect(() => {
+    fetchPaymentMethods()
+  }, [])
+
+  // Derive product and related values FIRST (before any callbacks/effects that use them)
+  const product = products.find((p) => p.id === selectedProductId)
+
+  const enabledMethods = paymentMethods.filter((m) => m.enabled)
+  const qrisMethods = enabledMethods.filter((m) => m.type === 'qris')
+  const ewalletMethods = enabledMethods.filter((m) => m.type === 'ewallet')
+  const bankMethods = enabledMethods.filter((m) => m.type === 'bank')
+
+  // Now safe to use product-derived values in callbacks/effects
+  const isDigital = product?.type === 'digital'
+  const color = isDigital ? '#6CB4EE' : (product ? getProductColor(product.name) : '#FFE156')
+  const icon = isDigital ? '💾' : (product ? getProductIcon(product.name) : '📱')
+  const selected = product?.variants.find((v) => v.id === selectedVariant)
+  const hasImage = product?.imageUrl && product.imageUrl.trim() !== ''
+
+  // Download QRIS handler - now safe because `selected`, `product`, `qrisMethods` are declared above
   const handleDownloadQris = useCallback(() => {
     if (!qrisQrCode || !selected) return
 
-    // Helper: trigger download of a data URL
     const triggerDownload = (dataUrl: string, filename: string) => {
       const link = document.createElement('a')
       link.download = filename
@@ -40,7 +57,6 @@ export default function ProductDetail() {
       link.click()
     }
 
-    // Helper: render QRIS with header/footer on canvas
     const renderQrisCanvas = (img: HTMLImageElement) => {
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')
@@ -98,23 +114,19 @@ export default function ProductDetail() {
       try {
         triggerDownload(canvas.toDataURL('image/png'), filename)
       } catch {
-        // Canvas tainted (CORS) - fallback to direct download
         triggerDownload(qrisQrCode, filename)
       }
     }
 
-    // For data URLs, we can use canvas directly
     if (qrisQrCode.startsWith('data:')) {
       const img = new Image()
       img.onload = () => renderQrisCanvas(img)
       img.src = qrisQrCode
     } else {
-      // External URL - try canvas with CORS, fallback to direct download
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.onload = () => renderQrisCanvas(img)
       img.onerror = () => {
-        // Fallback: direct download
         const filename = `QRIS-${(product?.name || 'pembayaran').replace(/[^a-zA-Z0-9]/g, '-')}.png`
         triggerDownload(qrisQrCode, filename)
       }
@@ -122,21 +134,7 @@ export default function ProductDetail() {
     }
   }, [qrisQrCode, selected, product, qrisMethods, paymentMethod])
 
-  useEffect(() => {
-    fetchPaymentMethods()
-  }, [])
-
-  const product = products.find((p) => p.id === selectedProductId)
-
-  // Only show enabled payment methods
-  const enabledMethods = paymentMethods.filter((m) => m.enabled)
-
-  // Group by type
-  const qrisMethods = enabledMethods.filter((m) => m.type === 'qris')
-  const ewalletMethods = enabledMethods.filter((m) => m.type === 'ewallet')
-  const bankMethods = enabledMethods.filter((m) => m.type === 'bank')
-
-  // When QRIS is selected and variant is chosen, generate dynamic QR if applicable
+  // QRIS generation effect - now safe because `product` and `qrisMethods` are above
   useEffect(() => {
     const generateQris = async () => {
       const isQrisSelected = qrisMethods.some((m) => m.id === paymentMethod)
@@ -148,7 +146,6 @@ export default function ProductDetail() {
       const qrisMethod = qrisMethods.find((m) => m.id === paymentMethod)
       if (!qrisMethod) return
 
-      // If dynamic mode with QRIS string, generate dynamic QR
       if (qrisMethod.qrisMode === 'dynamic' && qrisMethod.qrisString) {
         const variant = product?.variants.find((v) => v.id === selectedVariant)
         if (!variant) return
@@ -176,7 +173,6 @@ export default function ProductDetail() {
           setQrisLoading(false)
         }
       } else if (qrisMethod.imageUrl) {
-        // Static mode - use the image URL
         setQrisQrCode(qrisMethod.imageUrl)
       } else {
         setQrisQrCode(null)
@@ -185,6 +181,7 @@ export default function ProductDetail() {
     generateQris()
   }, [paymentMethod, selectedVariant, qrisMethods, product])
 
+  // Early return for no product - AFTER all hooks
   if (!product) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-12 text-center">
@@ -196,12 +193,6 @@ export default function ProductDetail() {
       </div>
     )
   }
-
-  const isDigital = product.type === 'digital'
-  const color = isDigital ? '#6CB4EE' : getProductColor(product.name)
-  const icon = isDigital ? '💾' : getProductIcon(product.name)
-  const selected = product.variants.find((v) => v.id === selectedVariant)
-  const hasImage = product.imageUrl && product.imageUrl.trim() !== ''
 
   const handleSubmit = async () => {
     if (!customerName || !customerPhone || !paymentMethod || !selectedVariant) return
@@ -283,10 +274,9 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
           {/* Order summary with product image */}
           <div className="neu-card-static p-4 mt-6 text-left">
             <div className="flex items-start gap-4 mb-3">
-              {/* Product image - 1:1 square */}
               <div className="w-16 h-16 rounded-xl border-3 border-[#1a1a1a] shrink-0 overflow-hidden" style={{ background: color }}>
                 {hasImage ? (
-                  <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                  <img src={product.imageUrl!} alt={product.name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-2xl">{icon}</div>
                 )}
@@ -362,7 +352,7 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
             <div className="relative aspect-square flex items-center justify-center border-b-3 border-[#1a1a1a] overflow-hidden" style={{ background: color }}>
               {hasImage ? (
                 <img
-                  src={product.imageUrl}
+                  src={product.imageUrl!}
                   alt={product.name}
                   className="w-full h-full object-cover"
                 />
@@ -443,10 +433,9 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
               <div className="bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl p-4 mb-5 shadow-[3px_3px_0_0_#1a1a1a]">
                 <p className="text-xs font-bold text-muted-foreground mb-2">Ringkasan Pesanan</p>
                 <div className="flex items-center gap-3">
-                  {/* Product image in checkout summary - 1:1 square */}
                   <div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] shrink-0 overflow-hidden" style={{ background: color }}>
                     {hasImage ? (
-                      <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                      <img src={product.imageUrl!} alt={product.name} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-2xl">{icon}</div>
                     )}
@@ -471,7 +460,7 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
                 <input type="tel" placeholder="08xxxxxxxxxx" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="neu-input w-full px-4 py-3 text-sm font-semibold" />
               </div>
 
-              {/* Payment method - dynamic from API */}
+              {/* Payment method */}
               <div>
                 <label className="text-sm font-black mb-1.5 block">💳 Metode Pembayaran</label>
                 {enabledMethods.length === 0 ? (
@@ -564,7 +553,6 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
                             </button>
                           ))}
                         </div>
-                        {/* Show e-wallet number when selected */}
                         {ewalletMethods.find((m) => m.id === paymentMethod)?.accountNo && (
                           <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 mt-2">
                             <p className="text-xs font-bold">
