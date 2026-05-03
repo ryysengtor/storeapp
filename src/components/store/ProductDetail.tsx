@@ -15,6 +15,7 @@ import {
   Download,
   FileDigit,
 } from 'lucide-react'
+import { useRef, useCallback } from 'react'
 
 export default function ProductDetail() {
   const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId } = useStore()
@@ -26,6 +27,100 @@ export default function ProductDetail() {
   const [orderResult, setOrderResult] = useState<any>(null)
   const [qrisQrCode, setQrisQrCode] = useState<string | null>(null)
   const [qrisLoading, setQrisLoading] = useState(false)
+  const qrisImgRef = useRef<HTMLImageElement>(null)
+
+  const handleDownloadQris = useCallback(() => {
+    if (!qrisQrCode || !selected) return
+
+    // Helper: trigger download of a data URL
+    const triggerDownload = (dataUrl: string, filename: string) => {
+      const link = document.createElement('a')
+      link.download = filename
+      link.href = dataUrl
+      link.click()
+    }
+
+    // Helper: render QRIS with header/footer on canvas
+    const renderQrisCanvas = (img: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+
+      const padding = 40
+      const headerHeight = 60
+      const footerHeight = 80
+      const qrSize = Math.max(img.width, img.height)
+
+      canvas.width = qrSize + padding * 2
+      canvas.height = qrSize + padding * 2 + headerHeight + footerHeight
+
+      // White background
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      // Header text
+      ctx.fillStyle = '#1a1a1a'
+      ctx.font = 'bold 18px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('QRIS Pembayaran', canvas.width / 2, padding + 24)
+
+      // Amount text
+      ctx.fillStyle = '#e84c88'
+      ctx.font = 'bold 16px sans-serif'
+      ctx.fillText(formatPrice(selected.price), canvas.width / 2, padding + 48)
+
+      // QR Code image centered
+      const qrX = (canvas.width - img.width) / 2
+      const qrY = padding + headerHeight
+      ctx.drawImage(img, qrX, qrY, img.width, img.height)
+
+      // Footer text
+      ctx.fillStyle = '#1a1a1a'
+      ctx.font = '12px sans-serif'
+      ctx.textAlign = 'center'
+      const footerY = qrY + img.height + 28
+      ctx.fillText(product?.name || '', canvas.width / 2, footerY)
+      ctx.fillStyle = '#888888'
+      ctx.font = '10px sans-serif'
+      ctx.fillText('Scan QRIS ini untuk melakukan pembayaran', canvas.width / 2, footerY + 20)
+
+      // Dynamic badge
+      const qrisMethod = qrisMethods.find((m) => m.id === paymentMethod)
+      if (qrisMethod?.qrisMode === 'dynamic') {
+        ctx.fillStyle = '#22c55e'
+        ctx.font = 'bold 11px sans-serif'
+        ctx.fillText('✓ QRIS Dinamis - Nominal Otomatis', canvas.width / 2, footerY + 42)
+      }
+
+      // Generate filename
+      const filename = `QRIS-${(product?.name || 'pembayaran').replace(/[^a-zA-Z0-9]/g, '-')}-${selected.name.replace(/[^a-zA-Z0-9]/g, '-')}.png`
+
+      try {
+        triggerDownload(canvas.toDataURL('image/png'), filename)
+      } catch {
+        // Canvas tainted (CORS) - fallback to direct download
+        triggerDownload(qrisQrCode, filename)
+      }
+    }
+
+    // For data URLs, we can use canvas directly
+    if (qrisQrCode.startsWith('data:')) {
+      const img = new Image()
+      img.onload = () => renderQrisCanvas(img)
+      img.src = qrisQrCode
+    } else {
+      // External URL - try canvas with CORS, fallback to direct download
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => renderQrisCanvas(img)
+      img.onerror = () => {
+        // Fallback: direct download
+        const filename = `QRIS-${(product?.name || 'pembayaran').replace(/[^a-zA-Z0-9]/g, '-')}.png`
+        triggerDownload(qrisQrCode, filename)
+      }
+      img.src = qrisQrCode
+    }
+  }, [qrisQrCode, selected, product, qrisMethods, paymentMethod])
 
   useEffect(() => {
     fetchPaymentMethods()
@@ -208,6 +303,31 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
               <div className="flex justify-between"><span className="font-bold text-muted-foreground">Pembayaran</span><span className="font-bold">{orderResult.methodName}</span></div>
             </div>
           </div>
+
+          {/* QRIS display on order success - show if payment was QRIS */}
+          {qrisQrCode && qrisMethods.some((m) => m.name === orderResult.methodName) && (
+            <div className="neu-card-static p-4 mt-4 text-center">
+              <p className="font-black text-sm mb-1">Scan QRIS untuk pembayaran</p>
+              <p className="text-xs font-bold text-neu-pink mb-3">Nominal: {formatPrice(selected?.price || 0)}</p>
+              <img
+                src={qrisQrCode}
+                alt="QRIS Pembayaran"
+                className="max-w-[200px] mx-auto border-3 border-[#1a1a1a] rounded-lg shadow-[3px_3px_0_0_#1a1a1a]"
+              />
+              {qrisMethods.find((m) => m.id === paymentMethod)?.qrisMode === 'dynamic' && (
+                <p className="text-[10px] font-bold text-neu-green mt-2 flex items-center justify-center gap-1">
+                  <CheckCircle className="w-3 h-3" /> QRIS Dinamis - Nominal otomatis
+                </p>
+              )}
+              <button
+                onClick={handleDownloadQris}
+                className="mt-3 px-4 py-2.5 bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] font-bold text-sm inline-flex items-center justify-center gap-2 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#1a1a1a] active:translate-y-0 active:shadow-[1px_1px_0_0_#1a1a1a] transition-all"
+              >
+                <Download className="w-4 h-4" />
+                Unduh QRIS
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-col gap-3 mt-6">
             <button
@@ -395,6 +515,7 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
                                   <p className="text-xs font-bold text-neu-pink mb-3">Nominal: {formatPrice(selected.price)}</p>
                                 )}
                                 <img
+                                  ref={qrisImgRef}
                                   src={qrisQrCode}
                                   alt="QRIS"
                                   className="max-w-[220px] mx-auto border-3 border-[#1a1a1a] rounded-lg shadow-[3px_3px_0_0_#1a1a1a]"
@@ -404,6 +525,13 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
                                     <CheckCircle className="w-3 h-3" /> QRIS Dinamis - Nominal otomatis
                                   </p>
                                 )}
+                                <button
+                                  onClick={handleDownloadQris}
+                                  className="mt-3 px-4 py-2.5 bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] font-bold text-sm flex items-center justify-center gap-2 mx-auto hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#1a1a1a] active:translate-y-0 active:shadow-[1px_1px_0_0_#1a1a1a] transition-all"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  Unduh QRIS
+                                </button>
                               </>
                             ) : (
                               <div className="bg-neu-cream border-2 border-dashed border-[#1a1a1a] rounded-lg p-4 text-center">
