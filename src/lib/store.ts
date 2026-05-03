@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type ViewType = 'store' | 'product-detail' | 'cek-transaksi'
+export type ViewType = 'store' | 'product-detail' | 'cek-transaksi' | 'profil' | 'produk-sukses' | 'login'
 
 interface Settings {
   siteName: string
@@ -79,6 +79,7 @@ interface Order {
   productId: string
   variantId: string
   status: string
+  userId?: string | null
   accountEmail?: string | null
   accountPassword?: string | null
   accountInfo?: string | null
@@ -87,6 +88,7 @@ interface Order {
   updatedAt: string
   product?: { id: string; name: string; imageUrl: string | null; type?: string; downloadUrl?: string | null }
   variant?: { id: string; name: string; duration: number; price: number }
+  user?: { id: string; username: string } | null
 }
 
 interface Banner {
@@ -98,6 +100,12 @@ interface Banner {
   enabled: boolean
   createdAt: string
   updatedAt: string
+}
+
+interface User {
+  id: string
+  username: string
+  createdAt: string
 }
 
 interface StoreState {
@@ -148,6 +156,18 @@ interface StoreState {
   adminToken: string | null
   setAdminToken: (token: string | null) => void
   isAdminAuthenticated: boolean
+
+  // User auth
+  user: User | null
+  userToken: string | null
+  setUserSession: (user: User | null, token: string | null) => void
+  isUserAuthenticated: boolean
+  fetchUserSession: () => Promise<void>
+  userLogout: () => void
+
+  // User orders (for profile/success pages)
+  userOrders: Order[]
+  fetchUserOrders: () => Promise<void>
 
   // Loading states
   isLoading: boolean
@@ -302,6 +322,80 @@ export const useStore = create<StoreState>((set, get) => ({
     set({ adminToken: token })
   },
   isAdminAuthenticated: false,
+
+  // User auth
+  user: null,
+  userToken: typeof window !== 'undefined' ? localStorage.getItem('userToken') : null,
+  setUserSession: (user, token) => {
+    if (token) {
+      localStorage.setItem('userToken', token)
+    } else {
+      localStorage.removeItem('userToken')
+    }
+    if (user) {
+      localStorage.setItem('userData', JSON.stringify(user))
+    } else {
+      localStorage.removeItem('userData')
+    }
+    set({ user, userToken: token, isUserAuthenticated: !!user })
+  },
+  isUserAuthenticated: typeof window !== 'undefined' ? !!localStorage.getItem('userToken') : false,
+  fetchUserSession: async () => {
+    const token = localStorage.getItem('userToken')
+    if (!token) {
+      set({ user: null, userToken: null, isUserAuthenticated: false })
+      return
+    }
+    try {
+      const res = await fetch('/api/users/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        const data = await res.json()
+        set({ user: data, userToken: token, isUserAuthenticated: true })
+        localStorage.setItem('userData', JSON.stringify(data))
+      } else {
+        // Token invalid
+        localStorage.removeItem('userToken')
+        localStorage.removeItem('userData')
+        set({ user: null, userToken: null, isUserAuthenticated: false })
+      }
+    } catch {
+      // Network error, try using cached data
+      const cached = localStorage.getItem('userData')
+      if (cached && token) {
+        try {
+          const userData = JSON.parse(cached)
+          set({ user: userData, userToken: token, isUserAuthenticated: true })
+        } catch {
+          set({ user: null, userToken: null, isUserAuthenticated: false })
+        }
+      }
+    }
+  },
+  userLogout: () => {
+    localStorage.removeItem('userToken')
+    localStorage.removeItem('userData')
+    set({ user: null, userToken: null, isUserAuthenticated: false, userOrders: [], currentView: 'login' })
+  },
+
+  // User orders
+  userOrders: [],
+  fetchUserOrders: async () => {
+    const token = localStorage.getItem('userToken')
+    if (!token) return
+    try {
+      const res = await fetch('/api/users/my-orders', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        const data = await res.json()
+        set({ userOrders: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch user orders:', error)
+    }
+  },
 
   // Loading
   isLoading: false,

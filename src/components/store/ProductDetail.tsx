@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 
 export default function ProductDetail() {
-  const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId } = useStore()
+  const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId, user } = useStore()
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null)
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -210,6 +210,7 @@ export default function ProductDetail() {
           paymentMethod: methodName,
           productId: product.id,
           variantId: selectedVariant,
+          userId: user?.id || null,
         }),
       })
 
@@ -332,6 +333,7 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
               Konfirmasi Pembayaran
             </button>
             <button onClick={() => { setCurrentView('store'); setSelectedProductId(null); setOrderResult(null) }} className="neu-btn-outline px-6 py-3 w-full">Kembali Belanja</button>
+            <button onClick={() => { setCurrentView('cek-transaksi'); setSelectedProductId(null); setOrderResult(null) }} className="neu-btn px-6 py-3 w-full flex items-center justify-center gap-2">📋 Cek Status Transaksi</button>
           </div>
         </div>
       </div>

@@ -44,6 +44,7 @@ import {
   Mail,
   Key,
   Info,
+  UserCheck,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -67,6 +68,7 @@ type AdminTab =
   | 'theme'
   | 'settings'
   | 'account-stock'
+  | 'users'
 
 interface AdminDashboardProps {
   onLogout: () => void
@@ -84,6 +86,7 @@ const sidebarItems: { id: AdminTab; label: string; icon: React.ElementType }[] =
   { id: 'theme', label: 'Tema', icon: Palette },
   { id: 'settings', label: 'Pengaturan', icon: Settings },
   { id: 'account-stock', label: 'Stok Akun', icon: KeyRound },
+  { id: 'users', label: 'Pengguna', icon: Users },
 ]
 
 export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
@@ -208,6 +211,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
           {activeTab === 'theme' && <ThemeTab />}
           {activeTab === 'settings' && <SettingsTab />}
           {activeTab === 'account-stock' && <AccountStockTab />}
+          {activeTab === 'users' && <UsersTab />}
         </main>
       </div>
     </div>
@@ -1897,6 +1901,186 @@ function AccountStockTab() {
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+// ============= USERS TAB =============
+function UsersTab() {
+  const [users, setUsers] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedUser, setSelectedUser] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
+
+  const fetchUsers = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/users/list')
+      if (res.ok) {
+        const data = await res.json()
+        setUsers(data)
+      }
+    } catch (error) {
+      console.error('Failed to fetch users:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-2 border-[#1a1a2e] border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  const selectedUserData = users.find((u) => u.id === selectedUser)
+
+  return (
+    <div>
+      {/* Stats */}
+      <div className="flex items-center justify-between mb-5">
+        <p className="text-sm text-gray-500">{users.length} pengguna terdaftar</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Users list */}
+        <div className="lg:col-span-1">
+          <div className="bg-white border-3 border-[#1a1a1a] rounded-xl shadow-[4px_4px_0_0_#1a1a1a] overflow-hidden">
+            <div className="bg-neu-yellow border-b-3 border-[#1a1a1a] px-4 py-3">
+              <h3 className="font-black text-sm flex items-center gap-2">
+                <Users className="w-4 h-4" /> Daftar Pengguna
+              </h3>
+            </div>
+            <div className="max-h-[500px] overflow-y-auto">
+              {users.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Users className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                  <p className="text-sm font-medium text-gray-500">Belum ada pengguna</p>
+                </div>
+              ) : (
+                users.map((u) => (
+                  <button
+                    key={u.id}
+                    onClick={() => setSelectedUser(u.id)}
+                    className={`w-full text-left p-3 border-b-2 border-gray-100 hover:bg-neu-yellow/10 transition-colors flex items-center gap-3 ${
+                      selectedUser === u.id ? 'bg-neu-yellow/20 border-l-4 border-l-neu-pink' : ''
+                    }`}
+                  >
+                    <div className="w-10 h-10 bg-neu-pink border-2 border-[#1a1a1a] rounded-xl flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+                      <span className="text-white text-sm font-black">{u.username.charAt(0).toUpperCase()}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-black text-sm truncate">{u.username}</p>
+                      <p className="text-[10px] font-semibold text-gray-400">
+                        {u.orders?.length || 0} pesanan &middot; {new Date(u.createdAt).toLocaleDateString('id-ID')}
+                      </p>
+                    </div>
+                    <UserCheck className={`w-4 h-4 shrink-0 ${selectedUser === u.id ? 'text-neu-pink' : 'text-gray-300'}`} />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* User detail */}
+        <div className="lg:col-span-2">
+          {!selectedUserData ? (
+            <div className="bg-white border-3 border-[#1a1a1a] rounded-xl shadow-[4px_4px_0_0_#1a1a1a] p-12 text-center">
+              <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+              <p className="font-medium text-gray-500">Pilih pengguna untuk melihat detail</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* User info card */}
+              <div className="bg-white border-3 border-[#1a1a1a] rounded-xl shadow-[4px_4px_0_0_#1a1a1a] p-5">
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-14 h-14 bg-neu-pink border-3 border-[#1a1a1a] rounded-2xl flex items-center justify-center shadow-[3px_3px_0_0_#1a1a1a]">
+                    <span className="text-white text-xl font-black">{selectedUserData.username.charAt(0).toUpperCase()}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black">{selectedUserData.username}</h3>
+                    <p className="text-xs font-semibold text-gray-500">
+                      Bergabung {new Date(selectedUserData.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 text-center">
+                    <p className="text-xl font-black">{selectedUserData.orders?.length || 0}</p>
+                    <p className="text-[10px] font-bold text-gray-500">Total Pesanan</p>
+                  </div>
+                  <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 text-center">
+                    <p className="text-xl font-black">{selectedUserData.orders?.filter((o: any) => o.status === 'success').length || 0}</p>
+                    <p className="text-[10px] font-bold text-gray-500">Sukses</p>
+                  </div>
+                  <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 text-center">
+                    <p className="text-xl font-black">{formatPrice(selectedUserData.orders?.filter((o: any) => o.status === 'success').reduce((sum: number, o: any) => sum + (o.variant?.price || 0), 0) || 0)}</p>
+                    <p className="text-[10px] font-bold text-gray-500">Total Belanja</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transaction history */}
+              <div className="bg-white border-3 border-[#1a1a1a] rounded-xl shadow-[4px_4px_0_0_#1a1a1a] overflow-hidden">
+                <div className="bg-neu-blue border-b-3 border-[#1a1a1a] px-4 py-3">
+                  <h3 className="font-black text-sm text-white flex items-center gap-2">
+                    <ShoppingCart className="w-4 h-4" /> Riwayat Transaksi
+                  </h3>
+                </div>
+                <div className="max-h-[400px] overflow-y-auto">
+                  {!selectedUserData.orders || selectedUserData.orders.length === 0 ? (
+                    <div className="p-8 text-center">
+                      <ShoppingCart className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                      <p className="text-sm font-medium text-gray-500">Belum ada transaksi</p>
+                    </div>
+                  ) : (
+                    selectedUserData.orders.map((order: any) => (
+                      <div key={order.id} className="p-4 border-b-2 border-gray-100 hover:bg-gray-50 transition-colors">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="text-xs font-mono font-bold text-gray-500">{order.transactionCode}</span>
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                order.status === 'processing' ? 'bg-blue-100 text-blue-700' :
+                                order.status === 'success' ? 'bg-green-100 text-green-700' :
+                                order.status === 'cancelled' ? 'bg-red-100 text-red-700' :
+                                'bg-gray-100 text-gray-700'
+                              }`}>
+                                {order.status === 'pending' ? 'Pending' :
+                                 order.status === 'processing' ? 'Diproses' :
+                                 order.status === 'success' ? 'Sukses' :
+                                 order.status === 'cancelled' ? 'Dibatalkan' : order.status}
+                              </span>
+                            </div>
+                            <p className="text-sm font-bold text-gray-800 truncate">{order.product?.name || '-'}</p>
+                            <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
+                              <span>{order.variant?.name || '-'}</span>
+                              <span>&middot;</span>
+                              <span>{order.variant ? formatPrice(order.variant.price) : '-'}</span>
+                              <span>&middot;</span>
+                              <span>{order.paymentMethod}</span>
+                            </div>
+                            <p className="text-[10px] text-gray-400 mt-1">
+                              {new Date(order.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

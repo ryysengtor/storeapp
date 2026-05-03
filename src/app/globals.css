@@ -85,31 +85,31 @@
   --theme-card-border: #1a1a1a;
 }
 
-/* Dark mode overrides */
+/* Dark mode overrides - improved smooth dark theme */
 .dark {
-  --background: #1a1a2e;
-  --foreground: #e0e0e0;
-  --card: #2a2a3e;
-  --card-foreground: #e0e0e0;
-  --popover: #2a2a3e;
-  --popover-foreground: #e0e0e0;
-  --primary: #e0e0e0;
-  --primary-foreground: #1a1a2e;
-  --secondary: #3a3a5e;
-  --secondary-foreground: #e0e0e0;
-  --muted: #2a2a3e;
-  --muted-foreground: #999;
+  --background: #1e1e2e;
+  --foreground: #e4e4e8;
+  --card: #2a2a3c;
+  --card-foreground: #e4e4e8;
+  --popover: #2a2a3c;
+  --popover-foreground: #e4e4e8;
+  --primary: #e4e4e8;
+  --primary-foreground: #1e1e2e;
+  --secondary: #3d3d52;
+  --secondary-foreground: #e4e4e8;
+  --muted: #2a2a3c;
+  --muted-foreground: #a0a0b0;
   --accent: #FF6B9D;
   --accent-foreground: #FFFFFF;
   --destructive: #FF6B6B;
   --destructive-foreground: #FFFFFF;
-  --border: #3a3a4e;
-  --input: #2a2a3e;
-  --ring: #3a3a4e;
-  --theme-bg: #1a1a2e;
-  --theme-text: #e0e0e0;
-  --theme-card-bg: #2a2a3e;
-  --theme-card-border: #3a3a4e;
+  --border: #3a3a50;
+  --input: #2a2a3c;
+  --ring: #3a3a50;
+  --theme-bg: #1e1e2e;
+  --theme-text: #e4e4e8;
+  --theme-card-bg: #2a2a3c;
+  --theme-card-border: #3a3a50;
 }
 
 @layer base {
@@ -118,6 +118,16 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Smooth transitions for theme changes */
+  *, *::before, *::after {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+    transition-duration: 0.3s;
+    transition-timing-function: ease;
+  }
+  /* Exclude animations from transition override */
+  .animate-spin, .animate-marquee, [class*="animate-"] {
+    transition-property: none !important;
   }
 }
 
@@ -320,4 +330,48 @@
 
 .carousel-slide-enter {
   animation: slideIn 0.5s ease forwards;
+}
+
+/* Page transition animations */
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pageFadeOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-8px); }
+}
+
+.page-enter {
+  animation: pageFadeIn 0.3s ease forwards;
+}
+
+/* Loading screen animation */
+@keyframes neuPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes neuBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.neu-loading-pulse {
+  animation: neuPulse 1.5s ease-in-out infinite;
+}
+
+.neu-loading-bounce {
+  animation: neuBounce 0.8s ease-in-out infinite;
+}
+
+/* Safe area for bottom navigation */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Bottom nav spacing for main content */
+.pb-bottom-nav {
+  padding-bottom: 80px;
 }

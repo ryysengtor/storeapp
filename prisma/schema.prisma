@@ -86,6 +86,7 @@ model Order {
   productId       String
   variantId       String
   status          String        @default("pending")
+  userId          String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   accountEmail    String?
@@ -93,6 +94,16 @@ model Order {
   accountPassword String?
   downloadLink    String?
   assignedAccount AccountStock?
+  user            User?         @relation(fields: [userId], references: [id])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
 }
 
 model Setting {

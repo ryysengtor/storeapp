@@ -90,13 +90,8 @@ export default function CekTransaksi() {
   const isOrderSuccess = result?.status === 'success'
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8">
-      <button
-        onClick={() => setCurrentView('store')}
-        className="neu-btn-outline px-4 py-2 text-sm flex items-center gap-2 mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" /> Kembali
-      </button>
+    <div className="max-w-lg mx-auto px-4 py-6 pb-24">
+      {/* Header with back button for when accessed from product detail */}
 
       <div className="neu-card-static p-6 sm:p-8">
         {/* Header */}

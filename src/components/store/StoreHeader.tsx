@@ -1,10 +1,18 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { Settings, Shield, Store, Search } from 'lucide-react'
+import { Settings, Shield, Store, Sun, Moon } from 'lucide-react'
 
 export default function StoreHeader() {
-  const { settings, currentView, setCurrentView, adminToken } = useStore()
+  const { settings, currentView, setCurrentView, adminToken, user, isUserAuthenticated } = useStore()
+
+  const toggleTheme = () => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark')
+    }
+  }
+
+  const isDark = typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
 
   return (
     <header className="sticky top-0 z-50 bg-[var(--theme-bg,#FFF8E7)] border-b-3 border-[var(--theme-card-border,#1a1a1a)]">
@@ -33,39 +41,36 @@ export default function StoreHeader() {
           </div>
         </button>
 
-        {/* Navigation */}
+        {/* Right side actions */}
         <div className="flex items-center gap-2">
-          {currentView !== 'store' && (
+          {/* Theme toggle */}
+          <button
+            onClick={toggleTheme}
+            className="w-9 h-9 bg-[var(--theme-card-bg,#fff)] border-2 border-[var(--theme-card-border,#1a1a1a)] rounded-xl flex items-center justify-center shadow-[2px_2px_0_0_var(--theme-card-border,#1a1a1a)] hover:shadow-[3px_3px_0_0_var(--theme-card-border,#1a1a1a)] hover:-translate-y-0.5 transition-all"
+            title={isDark ? 'Mode Siang' : 'Mode Malam'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {/* User badge */}
+          {isUserAuthenticated && user && (
             <button
-              onClick={() => {
-                setCurrentView('store')
-                useStore.getState().setSelectedProductId(null)
-              }}
-              className="neu-btn-outline px-4 py-2 text-sm flex items-center gap-2"
+              onClick={() => setCurrentView('profil')}
+              className="w-9 h-9 bg-[var(--theme-accent,#FF6B9D)] border-2 border-[var(--theme-card-border,#1a1a1a)] rounded-full flex items-center justify-center shadow-[2px_2px_0_0_var(--theme-card-border,#1a1a1a)] hover:shadow-[3px_3px_0_0_var(--theme-card-border,#1a1a1a)] hover:-translate-y-0.5 transition-all"
+              title={user.username}
             >
-              <Store className="w-4 h-4" />
-              <span className="hidden sm:inline">Toko</span>
+              <span className="text-white text-xs font-black">{user.username.charAt(0).toUpperCase()}</span>
             </button>
           )}
 
-          {/* Cek Transaksi button */}
-          {currentView !== 'cek-transaksi' && (
-            <button
-              onClick={() => setCurrentView('cek-transaksi')}
-              className="neu-btn-outline px-3 py-2 text-sm flex items-center gap-2"
-            >
-              <Search className="w-4 h-4" />
-              <span className="hidden sm:inline">Cek Transaksi</span>
-            </button>
-          )}
-
-          {/* Admin link - always visible, links to /admin page */}
+          {/* Admin link */}
           <a
             href="/admin"
-            className={adminToken ? 'neu-btn px-4 py-2 text-sm flex items-center gap-2' : 'neu-btn-outline px-3 py-2 text-sm flex items-center gap-2'}
+            className={adminToken ? 'neu-btn px-3 py-2 text-sm flex items-center gap-1.5' : 'w-9 h-9 bg-[var(--theme-card-bg,#fff)] border-2 border-[var(--theme-card-border,#1a1a1a)] rounded-xl flex items-center justify-center shadow-[2px_2px_0_0_var(--theme-card-border,#1a1a1a)] hover:shadow-[3px_3px_0_0_var(--theme-card-border,#1a1a1a)] hover:-translate-y-0.5 transition-all'}
+            title="Admin Panel"
           >
             {adminToken ? <Settings className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
-            <span className="hidden sm:inline">{adminToken ? 'Admin Panel' : 'Admin'}</span>
+            {adminToken && <span className="hidden sm:inline">Admin</span>}
           </a>
         </div>
       </div>

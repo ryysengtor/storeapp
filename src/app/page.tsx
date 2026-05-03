@@ -8,14 +8,47 @@ import MarqueeBanner from '@/components/store/MarqueeBanner'
 import ProductList from '@/components/store/ProductList'
 import ProductDetail from '@/components/store/ProductDetail'
 import CekTransaksi from '@/components/store/CekTransaksi'
-import StoreFooter from '@/components/store/StoreFooter'
+import ProfilPage from '@/components/store/ProfilPage'
+import ProdukSukses from '@/components/store/ProdukSukses'
+import LoginPage from '@/components/store/LoginPage'
+import BottomNav from '@/components/store/BottomNav'
 import ThemeProvider from '@/components/store/ThemeProvider'
 
-export default function HomePage() {
-  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, fetchBanners, setIsLoading, isLoading } = useStore()
-  const [initialized, setInitialized] = useState(false)
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FFF8E7)]">
+      <div className="text-center">
+        <div className="w-16 h-16 bg-[var(--theme-primary,#FFE156)] border-3 border-[var(--theme-card-border,#1a1a1a)] rounded-2xl flex items-center justify-center mx-auto shadow-[5px_5px_0_0_var(--theme-card-border,#1a1a1a)] neu-loading-bounce">
+          <span className="text-2xl">🛍️</span>
+        </div>
+        <p className="font-black text-lg mt-4 text-[var(--theme-text,#1a1a1a)]">Memuat...</p>
+        <div className="flex items-center justify-center gap-1.5 mt-3">
+          <div className="w-2 h-2 bg-[var(--theme-primary,#FFE156)] border border-[var(--theme-card-border,#1a1a1a)] rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+          <div className="w-2 h-2 bg-[var(--theme-accent,#FF6B9D)] border border-[var(--theme-card-border,#1a1a1a)] rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+          <div className="w-2 h-2 bg-neu-green border border-[var(--theme-card-border,#1a1a1a)] rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
 
+export default function HomePage() {
+  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, fetchBanners, fetchUserSession, isUserAuthenticated, setIsLoading, isLoading } = useStore()
+  const [initialized, setInitialized] = useState(false)
+  const [authChecked, setAuthChecked] = useState(false)
+
+  // Check user auth first
   useEffect(() => {
+    const checkAuth = async () => {
+      await fetchUserSession()
+      setAuthChecked(true)
+    }
+    checkAuth()
+  }, [])
+
+  // Fetch data when authenticated
+  useEffect(() => {
+    if (!authChecked || !isUserAuthenticated) return
     const init = async () => {
       setIsLoading(true)
       await Promise.all([
@@ -30,22 +63,44 @@ export default function HomePage() {
       setInitialized(true)
     }
     init()
-  }, [])
+  }, [authChecked, isUserAuthenticated])
+
+  // Show loading while checking auth
+  if (!authChecked) {
+    return <LoadingScreen />
+  }
+
+  // Show login if not authenticated
+  if (!isUserAuthenticated) {
+    return (
+      <ThemeProvider>
+        <LoginPage />
+      </ThemeProvider>
+    )
+  }
+
+  // Show loading while fetching data
+  if (!initialized) {
+    return <LoadingScreen />
+  }
+
+  const showBottomNav = currentView !== 'product-detail' && currentView !== 'login'
+  const contentPadding = showBottomNav ? 'pb-bottom-nav' : ''
 
   return (
     <ThemeProvider>
       <div className="min-h-screen flex flex-col bg-[var(--theme-bg,#FFF8E7)]">
         <StoreHeader />
-        <BannerCarousel />
-        <MarqueeBanner />
 
-        <main className="flex-1">
+        <main className={`flex-1 page-enter ${contentPadding}`}>
           {currentView === 'store' && <ProductList initialized={initialized} />}
           {currentView === 'product-detail' && <ProductDetail />}
           {currentView === 'cek-transaksi' && <CekTransaksi />}
+          {currentView === 'profil' && <ProfilPage />}
+          {currentView === 'produk-sukses' && <ProdukSukses />}
         </main>
 
-        <StoreFooter />
+        {showBottomNav && <BottomNav />}
       </div>
     </ThemeProvider>
   )

@@ -15,6 +15,11 @@ export async function GET() {
   try {
     const orders = await db.order.findMany({
       orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: { id: true, username: true },
+        },
+      },
     })
 
     // Enrich orders with product, variant, and account delivery info
@@ -51,13 +56,24 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { customerName, customerPhone, paymentMethod, productId, variantId } = body
+    const { customerName, customerPhone, paymentMethod, productId, variantId, userId } = body
 
     if (!customerName || !customerPhone || !paymentMethod || !productId || !variantId) {
       return NextResponse.json(
         { error: 'All fields are required: customerName, customerPhone, paymentMethod, productId, variantId' },
         { status: 400 }
       )
+    }
+
+    // Validate userId if provided
+    if (userId) {
+      const user = await db.user.findUnique({ where: { id: userId } })
+      if (!user) {
+        return NextResponse.json(
+          { error: 'User not found' },
+          { status: 404 }
+        )
+      }
     }
 
     // Verify product and variant exist
@@ -94,6 +110,12 @@ export async function POST(request: Request) {
         productId,
         variantId,
         status: 'pending',
+        ...(userId ? { userId } : {}),
+      },
+      include: {
+        user: {
+          select: { id: true, username: true },
+        },
       },
     })
 

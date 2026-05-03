@@ -8,7 +8,7 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    const { status } = body
+    const { status, userId } = body
 
     const existing = await db.order.findUnique({ where: { id } })
     if (!existing) {
@@ -33,8 +33,26 @@ export async function PUT(
       )
     }
 
+    // Validate userId if provided
+    if (userId !== undefined) {
+      if (userId !== null) {
+        const user = await db.user.findUnique({ where: { id: userId } })
+        if (!user) {
+          return NextResponse.json(
+            { error: 'User not found' },
+            { status: 404 }
+          )
+        }
+      }
+    }
+
     // Prepare update data
     const updateData: Record<string, unknown> = { status }
+
+    // Include userId in update if provided (supports null to unlink)
+    if (userId !== undefined) {
+      updateData.userId = userId
+    }
     let warning: string | null = null
 
     // When status changes to 'success', handle account delivery
@@ -84,6 +102,11 @@ export async function PUT(
     const order = await db.order.update({
       where: { id },
       data: updateData,
+      include: {
+        user: {
+          select: { id: true, username: true },
+        },
+      },
     })
 
     const response: Record<string, unknown> = { ...order }
