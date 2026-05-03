@@ -23,6 +23,17 @@ interface UserActivityData {
   details?: string
 }
 
+// Escape special Markdown characters for Telegram
+function escapeMd(text: string): string {
+  if (!text) return ''
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/\*/g, '\\*')
+    .replace(/_/g, '\\_')
+    .replace(/`/g, '\\`')
+    .replace(/\[/g, '\\[')
+}
+
 function getStatusEmoji(status: string): string {
   switch (status) {
     case 'pending': return '🟡'
@@ -99,13 +110,16 @@ async function sendTelegramMessage(
   }
 ): Promise<boolean> {
   try {
+    // Truncate if too long
+    const safeMessage = message.length > 4000 ? message.substring(0, 3980) + '\n\n... (truncated)' : message
+
     const url = `https://api.telegram.org/bot${botToken}/sendMessage`
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: message,
+        text: safeMessage,
         parse_mode: options?.parse_mode || 'Markdown',
         disable_web_page_preview: true,
         ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
@@ -115,6 +129,23 @@ async function sendTelegramMessage(
     if (!response.ok) {
       const errorBody = await response.text()
       console.error('Telegram API error:', response.status, errorBody)
+
+      // If Markdown parse error, retry as plain text
+      if (errorBody.includes('parse')) {
+        console.log('Retrying as plain text...')
+        const plainResponse = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: safeMessage.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
+            disable_web_page_preview: true,
+            ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+          }),
+        })
+        return plainResponse.ok
+      }
+
       return false
     }
 
@@ -135,6 +166,8 @@ async function sendTelegramPhoto(
   }
 ): Promise<boolean> {
   try {
+    const safeCaption = caption.length > 1024 ? caption.substring(0, 1004) + '\n\n... (truncated)' : caption
+
     const url = `https://api.telegram.org/bot${botToken}/sendPhoto`
     const response = await fetch(url, {
       method: 'POST',
@@ -142,7 +175,7 @@ async function sendTelegramPhoto(
       body: JSON.stringify({
         chat_id: chatId,
         photo: photoUrl,
-        caption,
+        caption: safeCaption,
         parse_mode: 'Markdown',
         ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
       }),
@@ -151,6 +184,22 @@ async function sendTelegramPhoto(
     if (!response.ok) {
       const errorBody = await response.text()
       console.error('Telegram Photo API error:', response.status, errorBody)
+
+      // If Markdown parse error, retry as plain text
+      if (errorBody.includes('parse')) {
+        const plainResponse = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            photo: photoUrl,
+            caption: safeCaption.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
+            ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+          }),
+        })
+        return plainResponse.ok
+      }
+
       return false
     }
 
@@ -168,21 +217,21 @@ function buildNewOrderMessage(data: TelegramNotificationData): string {
   return `
 ${statusEmoji} *TRANSAKSI BARU* ${statusEmoji}
 
-📋 *Kode:* \`${data.transactionCode}\`
+📋 *Kode:* \`${escapeMd(data.transactionCode)}\`
 📊 *Status:* ${statusEmoji} \`${statusLabel}\`
 
 👤 *Customer:*
-   Nama: ${data.customerName}
-   Username: ${data.username || '-'}
-   WhatsApp: ${data.customerPhone}
+   Nama: ${escapeMd(data.customerName)}
+   Username: ${escapeMd(data.username || '-')}
+   WhatsApp: ${escapeMd(data.customerPhone)}
 
 📦 *Produk:*
-   Nama: ${data.productName}
+   Nama: ${escapeMd(data.productName)}
    Kategori: ${data.productType === 'premium' ? '📱 Aplikasi Premium' : '💻 Produk Digital'}
-   Varian: ${data.variantName || '-'}
+   Varian: ${escapeMd(data.variantName || '-')}
 
 💳 *Pembayaran:*
-   Metode: ${data.paymentMethod}
+   Metode: ${escapeMd(data.paymentMethod)}
    Total: ${formatPrice(data.totalPrice)}
 
 🕐 *Waktu:* ${formatDate(data.timestamp)}
@@ -203,22 +252,22 @@ function buildUpdateMessage(data: TelegramNotificationData): string {
   return `
 ${statusEmoji} *UPDATE TRANSAKSI* ${statusEmoji}
 
-📋 *Kode:* \`${data.transactionCode}\`
+📋 *Kode:* \`${escapeMd(data.transactionCode)}\`
 
 ${prevEmoji} \`${prevLabel}\` ➡️ ${statusEmoji} \`${statusLabel}\`
 
 👤 *Customer:*
-   Nama: ${data.customerName}
-   Username: ${data.username || '-'}
-   WhatsApp: ${data.customerPhone}
+   Nama: ${escapeMd(data.customerName)}
+   Username: ${escapeMd(data.username || '-')}
+   WhatsApp: ${escapeMd(data.customerPhone)}
 
 📦 *Produk:*
-   Nama: ${data.productName}
+   Nama: ${escapeMd(data.productName)}
    Kategori: ${data.productType === 'premium' ? '📱 Aplikasi Premium' : '💻 Produk Digital'}
-   Varian: ${data.variantName || '-'}
+   Varian: ${escapeMd(data.variantName || '-')}
 
 💳 *Pembayaran:*
-   Metode: ${data.paymentMethod}
+   Metode: ${escapeMd(data.paymentMethod)}
    Total: ${formatPrice(data.totalPrice)}
 
 🕐 *Waktu:* ${formatDate(data.timestamp)}${deliveryInfo}
@@ -232,8 +281,8 @@ function buildUserActivityMessage(data: UserActivityData): string {
   return `
 ${typeEmoji} *AKTIVITAS USER: ${typeLabel}*
 
-👤 Username: \`${data.username}\`
-${data.details ? `📋 ${data.details}` : ''}
+👤 Username: \`${escapeMd(data.username)}\`
+${data.details ? `📋 ${escapeMd(data.details)}` : ''}
 🕐 *Waktu:* ${formatDate(new Date().toISOString())}
 `.trim()
 }
@@ -260,6 +309,15 @@ export async function sendTelegramNotification(data: TelegramNotificationData): 
         ],
         [
           { text: '📋 Detail', callback_data: `detail:${data.orderId}` },
+        ],
+      ],
+    }
+  } else if (data.status === 'processing' && data.orderId) {
+    replyMarkup = {
+      inline_keyboard: [
+        [
+          { text: '✅ Approve', callback_data: `approve:${data.orderId}` },
+          { text: '❌ Reject', callback_data: `reject:${data.orderId}` },
         ],
       ],
     }
@@ -306,6 +364,13 @@ _Tested at: ${new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyl
     const success = await sendTelegramMessage(botToken, chatId, testMessage)
 
     if (success) {
+      // Also reload settings on the bot service side
+      try {
+        await fetch(`http://localhost:3002/reload-settings`, { method: 'POST' })
+      } catch (e) {
+        // Bot service might not be running yet, that's ok
+      }
+
       return { success: true, message: 'Koneksi berhasil! Pesan test telah dikirim ke Telegram. Ketik /start di bot untuk mulai.' }
     } else {
       return { success: false, message: 'Gagal mengirim pesan. Periksa Bot Token dan Chat ID.' }

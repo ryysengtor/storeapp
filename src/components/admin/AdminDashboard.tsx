@@ -2125,6 +2125,8 @@ function TelegramTab() {
     setIsConfigured(!!settings.telegramBotToken && !!settings.telegramChatId)
   }, [settings])
 
+  const [isRestarting, setIsRestarting] = useState(false)
+
   const checkBotStatus = async () => {
     setIsCheckingStatus(true)
     try {
@@ -2137,6 +2139,26 @@ function TelegramTab() {
       console.error('Failed to check bot status:', error)
     } finally {
       setIsCheckingStatus(false)
+    }
+  }
+
+  const handleRestartBot = async () => {
+    setIsRestarting(true)
+    try {
+      const res = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restart' }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        // Wait a moment then re-check status
+        setTimeout(() => checkBotStatus(), 3000)
+      }
+    } catch (error) {
+      console.error('Failed to restart bot:', error)
+    } finally {
+      setIsRestarting(false)
     }
   }
 
@@ -2158,7 +2180,14 @@ function TelegramTab() {
         setSaveSuccess(true)
         setIsConfigured(!!botToken && !!chatId)
         setTimeout(() => setSaveSuccess(false), 3000)
-        // Re-check bot status after saving
+        // Reload settings on bot service & re-check status
+        try {
+          await fetch('/api/telegram', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reload-settings' }),
+          })
+        } catch (e) { /* ignore */ }
         setTimeout(() => checkBotStatus(), 2000)
       }
     } catch (error) {
@@ -2240,14 +2269,24 @@ function TelegramTab() {
               </div>
             </div>
           </div>
-          <button
-            onClick={checkBotStatus}
-            disabled={isCheckingStatus}
-            className="p-2.5 border-2 border-[#1a1a1a] rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all bg-white"
-            title="Refresh Status"
-          >
-            <RefreshCw className={`w-4 h-4 text-[#1a1a1a] ${isCheckingStatus ? 'animate-spin' : ''}`} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRestartBot}
+              disabled={isRestarting || !isConfigured}
+              className={`p-2.5 border-2 border-[#1a1a1a] rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all ${isRestarting || !isConfigured ? 'bg-gray-100 text-gray-400' : 'bg-neu-yellow text-[#1a1a1a]'}`}
+              title="Restart Bot Service"
+            >
+              <Zap className={`w-4 h-4 ${isRestarting ? 'animate-pulse' : ''}`} />
+            </button>
+            <button
+              onClick={checkBotStatus}
+              disabled={isCheckingStatus}
+              className="p-2.5 border-2 border-[#1a1a1a] rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all bg-white"
+              title="Refresh Status"
+            >
+              <RefreshCw className={`w-4 h-4 text-[#1a1a1a] ${isCheckingStatus ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {/* Service Status Bar */}

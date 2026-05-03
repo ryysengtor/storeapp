@@ -15,9 +15,10 @@ export async function GET() {
 
     // Check bot service health with short timeout
     let botServiceStatus = 'unknown'
+    let botServiceData: Record<string, unknown> = {}
     try {
       const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 3000)
+      const timeoutId = setTimeout(() => controller.abort(), 5000)
       const healthRes = await fetch('http://localhost:3002/health', {
         signal: controller.signal,
       })
@@ -25,6 +26,7 @@ export async function GET() {
       if (healthRes.ok) {
         const healthData = await healthRes.json()
         botServiceStatus = healthData.status
+        botServiceData = healthData
       }
     } catch {
       botServiceStatus = 'offline'
@@ -34,11 +36,13 @@ export async function GET() {
       botInfo: botInfo.ok ? botInfo.botInfo : null,
       botServiceStatus,
       botConfigured: botInfo.ok,
+      botServiceData,
+      botError: botInfo.ok ? null : botInfo.error,
     })
   } catch (error) {
     console.error('Failed to get Telegram bot status:', error)
     return NextResponse.json(
-      { botInfo: null, botServiceStatus: 'error', botConfigured: false }
+      { botInfo: null, botServiceStatus: 'error', botConfigured: false, botError: String(error) }
     )
   }
 }
