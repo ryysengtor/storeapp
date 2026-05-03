@@ -24,6 +24,8 @@ export default function ProductDetail() {
   const [paymentMethod, setPaymentMethod] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [orderResult, setOrderResult] = useState<any>(null)
+  const [qrisQrCode, setQrisQrCode] = useState<string | null>(null)
+  const [qrisLoading, setQrisLoading] = useState(false)
 
   useEffect(() => {
     fetchPaymentMethods()
@@ -38,6 +40,55 @@ export default function ProductDetail() {
   const qrisMethods = enabledMethods.filter((m) => m.type === 'qris')
   const ewalletMethods = enabledMethods.filter((m) => m.type === 'ewallet')
   const bankMethods = enabledMethods.filter((m) => m.type === 'bank')
+
+  // When QRIS is selected and variant is chosen, generate dynamic QR if applicable
+  useEffect(() => {
+    const generateQris = async () => {
+      const isQrisSelected = qrisMethods.some((m) => m.id === paymentMethod)
+      if (!isQrisSelected || !selectedVariant) {
+        setQrisQrCode(null)
+        return
+      }
+      
+      const qrisMethod = qrisMethods.find((m) => m.id === paymentMethod)
+      if (!qrisMethod) return
+
+      // If dynamic mode with QRIS string, generate dynamic QR
+      if (qrisMethod.qrisMode === 'dynamic' && qrisMethod.qrisString) {
+        const variant = product?.variants.find((v) => v.id === selectedVariant)
+        if (!variant) return
+        
+        setQrisLoading(true)
+        try {
+          const res = await fetch('/api/qris/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: variant.price,
+              paymentMethodId: qrisMethod.id,
+            }),
+          })
+          const data = await res.json()
+          if (res.ok && data.qrCode) {
+            setQrisQrCode(data.qrCode)
+          } else {
+            setQrisQrCode(null)
+          }
+        } catch (error) {
+          console.error('Failed to generate QRIS:', error)
+          setQrisQrCode(null)
+        } finally {
+          setQrisLoading(false)
+        }
+      } else if (qrisMethod.imageUrl) {
+        // Static mode - use the image URL
+        setQrisQrCode(qrisMethod.imageUrl)
+      } else {
+        setQrisQrCode(null)
+      }
+    }
+    generateQris()
+  }, [paymentMethod, selectedVariant, qrisMethods, product])
 
   if (!product) {
     return (
@@ -329,11 +380,37 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
                             </button>
                           ))}
                         </div>
-                        {/* Show QRIS image when selected */}
-                        {qrisMethods.some((m) => m.id === paymentMethod) && qrisMethods[0]?.imageUrl && (
+                        {/* Show QRIS code when selected */}
+                        {qrisMethods.some((m) => m.id === paymentMethod) && (
                           <div className="neu-card-static p-4 mt-2 text-center">
-                            <p className="font-black text-sm mb-3">Scan QRIS untuk pembayaran</p>
-                            <img src={qrisMethods[0].imageUrl} alt="QRIS" className="max-w-[200px] mx-auto border-3 border-[#1a1a1a] rounded-lg" />
+                            {qrisLoading ? (
+                              <div className="flex flex-col items-center gap-2 py-4">
+                                <div className="w-6 h-6 border-3 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" />
+                                <p className="text-xs font-bold text-muted-foreground">Generating QRIS...</p>
+                              </div>
+                            ) : qrisQrCode ? (
+                              <>
+                                <p className="font-black text-sm mb-1">Scan QRIS untuk pembayaran</p>
+                                {selected && (
+                                  <p className="text-xs font-bold text-neu-pink mb-3">Nominal: {formatPrice(selected.price)}</p>
+                                )}
+                                <img
+                                  src={qrisQrCode}
+                                  alt="QRIS"
+                                  className="max-w-[220px] mx-auto border-3 border-[#1a1a1a] rounded-lg shadow-[3px_3px_0_0_#1a1a1a]"
+                                />
+                                {qrisMethods.find((m) => m.id === paymentMethod)?.qrisMode === 'dynamic' && (
+                                  <p className="text-[10px] font-bold text-neu-green mt-2 flex items-center justify-center gap-1">
+                                    <CheckCircle className="w-3 h-3" /> QRIS Dinamis - Nominal otomatis
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <div className="bg-neu-cream border-2 border-dashed border-[#1a1a1a] rounded-lg p-4 text-center">
+                                <QrCode className="w-8 h-8 mx-auto text-gray-300 mb-1" />
+                                <p className="text-xs font-bold text-muted-foreground">QRIS belum dikonfigurasi</p>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

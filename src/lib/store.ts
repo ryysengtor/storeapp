@@ -61,6 +61,8 @@ interface PaymentMethod {
   accountNo: string | null
   accountName: string | null
   imageUrl: string | null
+  qrisString: string | null
+  qrisMode: string // 'static' or 'dynamic'
   color: string | null
   enabled: boolean
   order: number

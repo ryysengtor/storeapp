@@ -23,6 +23,8 @@ export async function PUT(
         accountNo: body.accountNo !== undefined ? body.accountNo : existing.accountNo,
         accountName: body.accountName !== undefined ? body.accountName : existing.accountName,
         imageUrl: body.imageUrl !== undefined ? body.imageUrl : existing.imageUrl,
+        qrisString: body.qrisString !== undefined ? body.qrisString : existing.qrisString,
+        qrisMode: body.qrisMode !== undefined ? body.qrisMode : existing.qrisMode,
         color: body.color !== undefined ? body.color : existing.color,
         enabled: body.enabled !== undefined ? body.enabled : existing.enabled,
         order: body.order !== undefined ? body.order : existing.order,

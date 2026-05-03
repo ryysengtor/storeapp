@@ -1,72 +1,54 @@
+# Work Log
+
 ---
-Task ID: 2
+Task ID: 1
 Agent: Main Agent
-Task: Update Prisma schema with AccountStock model and Order delivery fields
+Task: Implement QRIS Dynamic System with Neubrutalism Admin Panel
 
 Work Log:
-- Added AccountStock model (id, email, password, info, isUsed, productId, orderId)
-- Added accountEmail, accountPassword, accountInfo, downloadLink fields to Order model
-- Set orderId as @unique for one-to-one relation with Order
-- Ran db:push successfully
+- Read and analyzed existing codebase: schema, store, admin dashboard, API routes, components
+- Updated Prisma schema: added `qrisString` (String?) and `qrisMode` (String, default "static") to PaymentMethod model
+- Installed `qrcode` and `@types/qrcode` packages
+- Ran `db:push` and `db:generate` to sync schema with database
+- Created QRIS dynamic generation library at `/src/lib/qris.ts`:
+  - `generateDynamicQris()` - Injects transaction amount into QRIS EMV payload string
+  - `validateQris()` - Validates QRIS string by checking CRC16 checksum
+  - `extractQrisInfo()` - Extracts merchant name, city, and static/dynamic mode from QRIS string
+  - `generateQrisQrCode()` - Generates QR code image as data URL from QRIS string
+- Updated store types: added `qrisString` and `qrisMode` fields to PaymentMethod interface
+- Updated API routes:
+  - `/api/payment-methods/route.ts` - Added qrisString and qrisMode to POST handler
+  - `/api/payment-methods/[id]/route.ts` - Added qrisString and qrisMode to PUT handler
+- Created new API endpoints:
+  - `/api/qris/generate/route.ts` - Generates dynamic QRIS with amount, returns QR code image
+  - `/api/qris/validate/route.ts` - Validates QRIS string and returns merchant info
+- Updated Admin Dashboard with neubrutalism style:
+  - Sidebar: White background with yellow header, black borders, harsh shadows
+  - Navigation buttons: Black active state with white text and shadows
+  - Top bar: Bold black borders, pink avatar circle
+  - Dashboard cards: Bold borders (border-3), hard shadows (shadow-[4px_4px_0_0_#1a1a1a])
+  - Status badges: Bright colors (neu-yellow, neu-green, neu-blue, neu-red)
+- Updated PaymentMethodsTab with full QRIS dynamic support:
+  - QRIS Mode selector: Static vs Dynamic with radio button UI
+  - QRIS String input: textarea for EMV QR payload with monospace font
+  - QRIS String validation: button to validate with live feedback
+  - QRIS Image URL: with upload button for static mode / fallback
+  - Save QRIS Settings button with success feedback
+  - Info box explaining how dynamic QRIS works
+  - All styled in neubrutalism (border-3, hard shadows, bright colors)
+- Updated admin login page with neubrutalism style
+- Updated ProductDetail checkout flow:
+  - Added QRIS QR code generation effect (runs when QRIS is selected and variant is chosen)
+  - Dynamic mode: calls `/api/qris/generate` with amount, displays generated QR code
+  - Static mode: displays configured QRIS image
+  - Shows loading spinner while generating
+  - Shows "QRIS Dinamis - Nominal otomatis" badge for dynamic mode
+  - Shows "QRIS belum dikonfigurasi" when no QR is available
+- Updated DashboardOverview with neubrutalism style cards and status badges
 
 Stage Summary:
-- Schema updated with AccountStock and Order delivery fields
-- Database synced
-
----
-Task ID: 3
-Agent: Subagent (full-stack-developer)
-Task: Build admin dashboard page at /admin with modern sidebar layout
-
-Work Log:
-- Created /src/app/admin/layout.tsx with clean admin layout
-- Created /src/app/admin/page.tsx with auth gate (login form / dashboard)
-- Created /src/components/admin/AdminDashboard.tsx with full sidebar dashboard
-- Sidebar: sticky, collapsible (240px to 64px), mobile hamburger menu, dark background
-- 11 navigation items + logout button
-- All tabs ported from AdminPanel.tsx with modern dashboard styling
-- Added AccountStockTab for managing premium app account credentials
-- Updated StoreHeader to link to /admin instead of setCurrentView
-- Updated store.ts Order interface with delivery fields
-
-Stage Summary:
-- Admin panel fully separated at /admin route
-- Modern dashboard with sidebar navigation
-- All CRUD tabs functional with clean professional design
-- Account stock management tab for premium products
-
----
-Task ID: 5
-Agent: Main Agent
-Task: Update home page and related components
-
-Work Log:
-- Updated page.tsx to remove admin-login and admin views
-- Updated ViewType to remove admin-related views
-- Updated CekTransaksi to show account credentials for premium products
-- Added copy-to-clipboard for email/password fields
-- Added security notice for account credentials
-- Updated StoreHeader to use a href=/admin instead of setCurrentView
-
-Stage Summary:
-- Home page only shows store, product-detail, and cek-transaksi views
-- Admin is now a separate route at /admin
-- CekTransaksi shows account credentials with copy buttons
-
----
-Task ID: 9
-Agent: Subagent (full-stack-developer)
-Task: Update API routes for account stock and order approval
-
-Work Log:
-- Created /api/account-stock/route.ts (GET grouped list, POST create)
-- Created /api/account-stock/[id]/route.ts (DELETE with used check)
-- Updated /api/orders/[id]/route.ts with auto-delivery on success
-- Updated /api/orders/check/route.ts with accountCredentials and downloadLink
-- Premium products: auto-assign AccountStock on success
-- Digital products: auto-set downloadLink from product on success
-
-Stage Summary:
-- Account stock API fully functional
-- Order approval auto-delivers accounts (premium) or download links (digital)
-- Transaction check API returns credentials only for success orders
+- Full QRIS dynamic system implemented: EMV QR parsing, amount injection, CRC16 checksum, QR code generation
+- Admin panel updated with neubrutalism design (sidebar, header, cards, buttons, inputs)
+- Checkout flow updated to support both static and dynamic QRIS modes
+- API endpoints created for QRIS generation and validation
+- All lint checks pass, server running successfully

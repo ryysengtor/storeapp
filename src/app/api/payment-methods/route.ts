@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+// Fetch all payment methods
 export async function GET() {
   try {
     const methods = await db.paymentMethod.findMany({
@@ -16,7 +17,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { type, name, icon, accountNo, accountName, imageUrl, color, enabled, order } = body
+    const { type, name, icon, accountNo, accountName, imageUrl, qrisString, qrisMode, color, enabled, order } = body
 
     if (!type || !name) {
       return NextResponse.json({ error: 'Type and name are required' }, { status: 400 })
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
         accountNo: accountNo || null,
         accountName: accountName || null,
         imageUrl: imageUrl || null,
+        qrisString: qrisString || null,
+        qrisMode: qrisMode || 'static',
         color: color || null,
         enabled: enabled !== undefined ? enabled : true,
         order: order || 0,

@@ -11,43 +11,43 @@ model Category {
   id        String    @id @default(cuid())
   name      String
   icon      String?
-  products  Product[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+  products  Product[]
 }
 
 model Badge {
-  id        String        @id @default(cuid())
+  id        String         @id @default(cuid())
   name      String
   icon      String?
-  color     String        @default("#FF6B6B")
+  color     String         @default("#FF6B6B")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
   products  ProductBadge[]
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
 }
 
 model Product {
-  id          String        @id @default(cuid())
-  name        String
-  description String?
-  usage       String?
-  imageUrl    String?
-  type        String        @default("premium") // "premium" or "digital"
-  downloadUrl String?       // Only for digital products - link/file for download
-  categoryId  String?
-  category    Category?     @relation(fields: [categoryId], references: [id])
-  badges      ProductBadge[]
-  variants    Variant[]
+  id           String         @id @default(cuid())
+  name         String
+  description  String?
+  usage        String?
+  imageUrl     String?
+  type         String         @default("premium")
+  downloadUrl  String?
+  categoryId   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
   accountStock AccountStock[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  category     Category?      @relation(fields: [categoryId], references: [id])
+  badges       ProductBadge[]
+  variants     Variant[]
 }
 
 model ProductBadge {
   productId String
   badgeId   String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   badge     Badge   @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([productId, badgeId])
 }
@@ -58,23 +58,23 @@ model Variant {
   duration  Int
   price     Int
   productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model AccountStock {
   id        String   @id @default(cuid())
   email     String
   password  String
-  info      String?  // Additional access info
+  info      String?
   isUsed    Boolean  @default(false)
   productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  orderId   String?  @unique // Assigned to which order
-  order     Order?   @relation(fields: [orderId], references: [id])
+  orderId   String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  order     Order?   @relation(fields: [orderId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Order {
@@ -85,16 +85,14 @@ model Order {
   paymentMethod   String
   productId       String
   variantId       String
-  status          String        @default("pending") // pending, processing, success, cancelled
-  // Account delivery fields (for premium app products)
-  accountEmail    String?
-  accountPassword String?
-  accountInfo     String?
-  // For digital products
-  downloadLink    String?
-  assignedAccount AccountStock?
+  status          String        @default("pending")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  accountEmail    String?
+  accountInfo     String?
+  accountPassword String?
+  downloadLink    String?
+  assignedAccount AccountStock?
 }
 
 model Setting {
@@ -105,13 +103,15 @@ model Setting {
 
 model PaymentMethod {
   id          String   @id @default(cuid())
-  type        String   // "qris", "ewallet", "bank"
-  name        String   // Display name e.g. "QRIS", "DANA", "BCA"
-  icon        String?  // Emoji icon
-  accountNo   String?  // Phone number for e-wallet, account number for bank
-  accountName String?  // Account holder name for bank
-  imageUrl    String?  // QRIS image URL
-  color       String?  // Brand color
+  type        String
+  name        String
+  icon        String?
+  accountNo   String?
+  accountName String?
+  imageUrl    String?
+  qrisString  String?
+  qrisMode    String   @default("static")
+  color       String?
   enabled     Boolean  @default(true)
   order       Int      @default(0)
   createdAt   DateTime @default(now())

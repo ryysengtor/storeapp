@@ -63,43 +63,43 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f0f2f5] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#FFF8E7] p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-lg p-8">
+        <div className="bg-white border-3 border-[#1a1a1a] rounded-2xl shadow-[8px_8px_0_0_#1a1a1a] p-8">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-[#1a1a2e] rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Shield className="w-8 h-8 text-white" />
+            <div className="w-16 h-16 bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl flex items-center justify-center mx-auto mb-4 shadow-[4px_4px_0_0_#1a1a1a]">
+              <Shield className="w-8 h-8 text-[#1a1a1a]" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-            <p className="text-sm text-gray-500 mt-1">
+            <h1 className="text-2xl font-black text-[#1a1a1a]">Admin Panel</h1>
+            <p className="text-sm font-bold text-gray-500 mt-1">
               Masuk untuk mengelola toko digital Anda
             </p>
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-5 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-              <span className="text-sm text-red-600">{error}</span>
+            <div className="bg-neu-red/10 border-3 border-neu-red rounded-xl p-3 mb-5 flex items-center gap-2 shadow-[2px_2px_0_0_#1a1a1a]">
+              <AlertCircle className="w-4 h-4 text-neu-red shrink-0" />
+              <span className="text-sm font-bold text-neu-red">{error}</span>
             </div>
           )}
 
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">
                 Username
               </label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none"
                 placeholder="admin"
                 onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -107,14 +107,14 @@ export default function AdminPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 pr-12 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none"
                   placeholder="••••••"
                   onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-[#1a1a1a]"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -124,10 +124,10 @@ export default function AdminPage() {
             <button
               onClick={handleLogin}
               disabled={isLoading}
-              className={`w-full py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+              className={`w-full py-3.5 rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all border-3 border-[#1a1a1a] ${
                 isLoading
-                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  : 'bg-[#1a1a2e] text-white hover:bg-[#2a2a4e] shadow-md'
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
+                  : 'bg-[#1a1a1a] text-white shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[6px_6px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
               }`}
             >
               {isLoading ? (
@@ -147,7 +147,7 @@ export default function AdminPage() {
           <div className="mt-6 text-center">
             <a
               href="/"
-              className="text-sm text-gray-500 hover:text-[#1a1a2e] transition-colors"
+              className="text-sm font-bold text-gray-500 hover:text-[#1a1a1a] transition-colors"
             >
               &larr; Kembali ke Toko
             </a>

@@ -98,7 +98,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f8f9fa]">
+    <div className="flex h-screen overflow-hidden bg-[#FFF8E7]">
       {/* Mobile overlay */}
       {mobileMenuOpen && (
         <div
@@ -107,20 +107,20 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar - Neubrutalism Style */}
       <aside
-        className={`fixed lg:relative z-50 h-full bg-[#1a1a2e] text-white transition-all duration-300 flex flex-col ${
-          sidebarCollapsed ? 'w-[64px]' : 'w-[240px]'
+        className={`fixed lg:relative z-50 h-full bg-white transition-all duration-300 flex flex-col border-r-3 border-[#1a1a1a] ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-[250px]'
         } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Sidebar header */}
-        <div className="flex items-center justify-between px-4 h-16 border-b border-white/10 shrink-0">
+        <div className="flex items-center justify-between px-4 h-16 border-b-3 border-[#1a1a1a] shrink-0 bg-neu-yellow">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center shrink-0">
-                <Package className="w-4 h-4" />
+              <div className="w-8 h-8 bg-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0">
+                <Package className="w-4 h-4 text-white" />
               </div>
-              <span className="font-bold text-sm truncate">Admin Panel</span>
+              <span className="font-black text-sm truncate text-[#1a1a1a]">ADMIN PANEL</span>
             </div>
           )}
           <button
@@ -131,14 +131,14 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                 setSidebarCollapsed(!sidebarCollapsed)
               }
             }}
-            className="p-1.5 hover:bg-white/10 rounded-lg transition-colors hidden lg:flex"
+            className="p-1.5 hover:bg-[#1a1a1a]/10 rounded-lg transition-colors hidden lg:flex"
           >
-            <ChevronLeft className={`w-4 h-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+            <ChevronLeft className={`w-4 h-4 transition-transform text-[#1a1a1a] ${sidebarCollapsed ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-1">
+        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-1.5">
           {sidebarItems.map((item) => {
             const Icon = item.icon
             const isActive = activeTab === item.id
@@ -146,28 +146,25 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
               <button
                 key={item.id}
                 onClick={() => handleTabChange(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold transition-all ${
                   isActive
-                    ? 'bg-white/15 text-white font-medium'
-                    : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                    ? 'bg-[#1a1a1a] text-white border-2 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5 rounded-lg'
+                    : 'text-[#1a1a1a] hover:bg-neu-yellow/30 rounded-lg border-2 border-transparent'
                 }`}
                 title={sidebarCollapsed ? item.label : undefined}
               >
                 <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-white' : ''}`} />
                 {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                {isActive && !sidebarCollapsed && (
-                  <div className="ml-auto w-1.5 h-1.5 rounded-full bg-white" />
-                )}
               </button>
             )
           })}
         </nav>
 
         {/* Logout button */}
-        <div className="px-2 pb-3 border-t border-white/10 pt-3">
+        <div className="px-2 pb-3 border-t-3 border-[#1a1a1a] pt-3">
           <button
             onClick={onLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:bg-red-500/20 hover:text-red-300 transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold text-[#1a1a1a] hover:bg-neu-red/20 border-2 border-transparent hover:border-[#1a1a1a] transition-all"
             title={sidebarCollapsed ? 'Logout' : undefined}
           >
             <LogOut className="w-5 h-5 shrink-0" />
@@ -178,22 +175,22 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top bar */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-6 shrink-0">
+        {/* Top bar - Neubrutalism */}
+        <header className="h-16 bg-white border-b-3 border-[#1a1a1a] flex items-center justify-between px-4 lg:px-6 shrink-0">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="p-2 hover:bg-gray-100 rounded-lg lg:hidden"
+              className="p-2 hover:bg-neu-yellow rounded-lg lg:hidden border-2 border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a]"
             >
-              <Menu className="w-5 h-5 text-gray-600" />
+              <Menu className="w-5 h-5 text-[#1a1a1a]" />
             </button>
-            <h1 className="text-lg font-semibold text-gray-900">
+            <h1 className="text-lg font-black text-[#1a1a1a]">
               {sidebarItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}
             </h1>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-[#1a1a2e] rounded-full flex items-center justify-center">
-              <span className="text-white text-xs font-bold">A</span>
+            <div className="w-9 h-9 bg-neu-pink border-2 border-[#1a1a1a] rounded-full flex items-center justify-center shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-white text-xs font-black">A</span>
             </div>
           </div>
         </header>
@@ -269,18 +266,18 @@ function DashboardOverview() {
 
   return (
     <div className="space-y-6">
-      {/* Stats cards */}
+      {/* Stats cards - Neubrutalism */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
-            <div key={stat.label} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+            <div key={stat.label} className="bg-white border-3 border-[#1a1a1a] rounded-xl p-5 shadow-[4px_4px_0_0_#1a1a1a]">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">{stat.label}</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                  <p className="text-sm font-bold text-gray-500">{stat.label}</p>
+                  <p className="text-2xl font-black text-[#1a1a1a] mt-1">{stat.value}</p>
                 </div>
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border-2 border-[#1a1a1a] ${stat.color}`}>
                   <Icon className="w-6 h-6" />
                 </div>
               </div>
@@ -289,38 +286,38 @@ function DashboardOverview() {
         })}
       </div>
 
-      {/* Order status breakdown */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Status Pesanan</h3>
+      {/* Order status breakdown - Neubrutalism */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-5 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Status Pesanan</h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {orderStatuses.map((s) => (
-            <div key={s.label} className={`rounded-lg px-4 py-3 text-center ${s.color}`}>
-              <p className="text-2xl font-bold">{s.count}</p>
-              <p className="text-xs font-medium mt-0.5">{s.label}</p>
+            <div key={s.label} className={`rounded-xl px-4 py-3 text-center border-2 border-[#1a1a1a] ${s.color}`}>
+              <p className="text-2xl font-black">{s.count}</p>
+              <p className="text-xs font-bold mt-0.5">{s.label}</p>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Recent orders */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Pesanan Terbaru</h3>
+      {/* Recent orders - Neubrutalism */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-5 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Pesanan Terbaru</h3>
         {recentOrders.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-8">Belum ada pesanan</p>
+          <p className="text-sm font-bold text-gray-500 text-center py-8">Belum ada pesanan</p>
         ) : (
           <div className="space-y-3 max-h-96 overflow-y-auto">
             {recentOrders.map((order) => (
-              <div key={order.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <div key={order.id} className="flex items-center justify-between p-3 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{order.product?.name || '-'}</p>
-                  <p className="text-xs text-gray-500">{order.customerName} &middot; {order.transactionCode}</p>
+                  <p className="text-sm font-black text-[#1a1a1a] truncate">{order.product?.name || '-'}</p>
+                  <p className="text-xs font-semibold text-gray-500">{order.customerName} &middot; {order.transactionCode}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 ml-3">
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                    order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                    order.status === 'processing' ? 'bg-blue-100 text-blue-700' :
-                    order.status === 'success' ? 'bg-green-100 text-green-700' :
-                    order.status === 'cancelled' ? 'bg-red-100 text-red-700' :
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border-2 border-[#1a1a1a] ${
+                    order.status === 'pending' ? 'bg-neu-yellow text-[#1a1a1a]' :
+                    order.status === 'processing' ? 'bg-neu-blue text-white' :
+                    order.status === 'success' ? 'bg-neu-green text-[#1a1a1a]' :
+                    order.status === 'cancelled' ? 'bg-neu-red text-white' :
                     'bg-gray-100 text-gray-700'
                   }`}>
                     {order.status === 'pending' ? 'Pending' :
@@ -329,7 +326,7 @@ function DashboardOverview() {
                      order.status === 'cancelled' ? 'Dibatalkan' : order.status}
                   </span>
                   {order.variant && (
-                    <span className="text-xs text-gray-500">{formatPrice(order.variant.price)}</span>
+                    <span className="text-xs font-bold text-gray-500">{formatPrice(order.variant.price)}</span>
                   )}
                 </div>
               </div>
@@ -916,8 +913,26 @@ function PaymentMethodsTab() {
     type: 'ewallet' as 'qris' | 'ewallet' | 'bank', name: '', icon: '',
     accountNo: '', accountName: '', imageUrl: '', color: '#6CB4EE', enabled: true,
   })
+  // QRIS-specific state
+  const [qrisMode, setQrisMode] = useState<'static' | 'dynamic'>('static')
+  const [qrisString, setQrisString] = useState('')
+  const [qrisImageUrl, setQrisImageUrl] = useState('')
+  const [qrisValidation, setQrisValidation] = useState<{ valid: boolean; merchantName: string | null; mode: string } | null>(null)
+  const [isValidating, setIsValidating] = useState(false)
+  const [isSavingQris, setIsSavingQris] = useState(false)
+  const [qrisSaved, setQrisSaved] = useState(false)
 
   useEffect(() => { fetchPaymentMethods() }, [])
+
+  // Sync QRIS state from payment method data
+  useEffect(() => {
+    const qrisMethod = paymentMethods.find((m) => m.type === 'qris')
+    if (qrisMethod) {
+      setQrisMode((qrisMethod.qrisMode as 'static' | 'dynamic') || 'static')
+      setQrisString(qrisMethod.qrisString || '')
+      setQrisImageUrl(qrisMethod.imageUrl || '')
+    }
+  }, [paymentMethods])
 
   const resetForm = () => {
     setFormData({ type: activeSection, name: '', icon: '', accountNo: '', accountName: '', imageUrl: '', color: '#6CB4EE', enabled: true })
@@ -954,49 +969,277 @@ function PaymentMethodsTab() {
     } catch (error) { console.error('Failed to toggle payment method:', error) }
   }
 
+  const validateQrisString = async () => {
+    if (!qrisString.trim()) return
+    setIsValidating(true)
+    setQrisValidation(null)
+    try {
+      const res = await fetch('/api/qris/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ qrisString: qrisString.trim() }),
+      })
+      const data = await res.json()
+      setQrisValidation(data)
+    } catch (error) {
+      console.error('Failed to validate QRIS:', error)
+      setQrisValidation({ valid: false, merchantName: null, mode: 'Error' })
+    } finally {
+      setIsValidating(false)
+    }
+  }
+
+  const saveQrisSettings = async () => {
+    const qrisMethod = paymentMethods.find((m) => m.type === 'qris')
+    if (!qrisMethod) return
+    setIsSavingQris(true)
+    try {
+      await fetch(`/api/payment-methods/${qrisMethod.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          qrisMode,
+          qrisString: qrisString.trim() || null,
+          imageUrl: qrisImageUrl.trim() || null,
+        }),
+      })
+      await fetchPaymentMethods()
+      setQrisSaved(true)
+      setTimeout(() => setQrisSaved(false), 3000)
+    } catch (error) {
+      console.error('Failed to save QRIS settings:', error)
+    } finally {
+      setIsSavingQris(false)
+    }
+  }
+
   const filteredMethods = paymentMethods.filter((m) => m.type === activeSection)
   const qrisMethod = paymentMethods.find((m) => m.type === 'qris')
 
   return (
     <div>
+      {/* Section tabs - Neubrutalism style */}
       <div className="flex gap-2 mb-5">
         {[{ id: 'qris' as const, label: 'QRIS', Icon: QrCode }, { id: 'ewallet' as const, label: 'E-Wallet', Icon: Smartphone }, { id: 'bank' as const, label: 'Bank Transfer', Icon: Building2 }].map((tab) => (
-          <button key={tab.id} onClick={() => { setActiveSection(tab.id); resetForm() }} className={`px-4 py-2 text-sm rounded-lg font-medium transition-all flex items-center gap-1.5 ${activeSection === tab.id ? 'bg-[#1a1a2e] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
+          <button key={tab.id} onClick={() => { setActiveSection(tab.id); resetForm() }} className={`px-4 py-2.5 text-sm font-black flex items-center gap-1.5 transition-all ${
+            activeSection === tab.id
+              ? 'bg-[#1a1a1a] text-white border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+              : 'bg-white text-[#1a1a1a] border-3 border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+          }`}>
             <tab.Icon className="w-4 h-4" /> {tab.label}
           </button>
         ))}
       </div>
 
       {activeSection === 'qris' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center"><QrCode className="w-5 h-5 text-green-600" /></div>
+        <div className="space-y-4">
+          {/* QRIS Status Card */}
+          <div className="bg-white border-3 border-[#1a1a1a] rounded-xl shadow-[5px_5px_0_0_#1a1a1a] overflow-hidden">
+            <div className="flex items-center justify-between p-5 bg-neu-green/20 border-b-3 border-[#1a1a1a]">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-neu-green border-3 border-[#1a1a1a] rounded-xl flex items-center justify-center shadow-[2px_2px_0_0_#1a1a1a]">
+                  <QrCode className="w-6 h-6 text-[#1a1a1a]" />
+                </div>
+                <div>
+                  <h3 className="font-black text-[#1a1a1a]">Pembayaran QRIS</h3>
+                  <p className="text-xs font-bold text-gray-500">Scan QR untuk pembayaran</p>
+                </div>
+              </div>
+              {qrisMethod && (
+                <button
+                  onClick={() => toggleEnabled(qrisMethod)}
+                  className={`px-4 py-2 text-xs font-black border-3 border-[#1a1a1a] rounded-lg shadow-[2px_2px_0_0_#1a1a1a] transition-all ${
+                    qrisMethod.enabled
+                      ? 'bg-neu-green text-[#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                      : 'bg-gray-200 text-gray-500'
+                  }`}
+                >
+                  {qrisMethod.enabled ? '✅ AKTIF' : 'NONAKTIF'}
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 space-y-5">
+              {/* QRIS Mode Selection */}
               <div>
-                <h3 className="font-medium text-gray-900">Pembayaran QRIS</h3>
-                <p className="text-xs text-gray-500">Scan QR untuk pembayaran</p>
+                <label className="block text-sm font-black text-[#1a1a1a] mb-3 flex items-center gap-2">
+                  <Settings className="w-4 h-4" /> Mode QRIS
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setQrisMode('static')}
+                    className={`p-4 border-3 rounded-xl text-left transition-all ${
+                      qrisMode === 'static'
+                        ? 'border-[#1a1a1a] bg-neu-yellow shadow-[4px_4px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                        : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className={`w-6 h-6 rounded-full border-2 border-[#1a1a1a] flex items-center justify-center ${qrisMode === 'static' ? 'bg-[#1a1a1a]' : 'bg-white'}`}>
+                        {qrisMode === 'static' && <div className="w-2 h-2 bg-white rounded-full" />}
+                      </div>
+                      <span className="font-black text-sm text-[#1a1a1a]">Statis</span>
+                    </div>
+                    <p className="text-xs font-semibold text-gray-500 ml-8">Gambar QRIS tetap, nominal tidak otomatis</p>
+                  </button>
+                  <button
+                    onClick={() => setQrisMode('dynamic')}
+                    className={`p-4 border-3 rounded-xl text-left transition-all ${
+                      qrisMode === 'dynamic'
+                        ? 'border-[#1a1a1a] bg-neu-pink shadow-[4px_4px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                        : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className={`w-6 h-6 rounded-full border-2 border-[#1a1a1a] flex items-center justify-center ${qrisMode === 'dynamic' ? 'bg-[#1a1a1a]' : 'bg-white'}`}>
+                        {qrisMode === 'dynamic' && <div className="w-2 h-2 bg-white rounded-full" />}
+                      </div>
+                      <span className="font-black text-sm text-[#1a1a1a]">Dinamis</span>
+                    </div>
+                    <p className="text-xs font-semibold text-gray-500 ml-8">QRIS string + nominal otomatis per transaksi</p>
+                  </button>
+                </div>
+              </div>
+
+              {/* QRIS String Input (for Dynamic mode) */}
+              {qrisMode === 'dynamic' && (
+                <div>
+                  <label className="block text-sm font-black text-[#1a1a1a] mb-2 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4" /> QRIS String (EMV Payload)
+                  </label>
+                  <textarea
+                    value={qrisString}
+                    onChange={(e) => { setQrisString(e.target.value); setQrisValidation(null) }}
+                    className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-mono shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none min-h-[100px] resize-y"
+                    placeholder="00020101021126670016COM.NOBUBANK...."
+                  />
+                  <div className="flex items-center gap-2 mt-2">
+                    <button
+                      onClick={validateQrisString}
+                      disabled={!qrisString.trim() || isValidating}
+                      className={`px-4 py-2 text-xs font-black border-3 border-[#1a1a1a] rounded-lg flex items-center gap-1.5 transition-all ${
+                        !qrisString.trim() || isValidating
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-neu-blue text-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                      }`}
+                    >
+                      {isValidating ? (
+                        <><div className="w-3 h-3 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" /> Validasi...</>
+                      ) : (
+                        <><CheckCircle className="w-3.5 h-3.5" /> Validasi QRIS</>
+                      )}
+                    </button>
+                    {qrisValidation && (
+                      <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 font-bold text-xs ${
+                        qrisValidation.valid
+                          ? 'bg-neu-green/30 border-[#1a1a1a] text-[#1a1a1a]'
+                          : 'bg-neu-red/30 border-[#1a1a1a] text-[#1a1a1a]'
+                      }`}>
+                        {qrisValidation.valid ? (
+                          <>
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            <span>✅ Valid! {qrisValidation.merchantName && `Merchant: ${qrisValidation.merchantName}`} ({qrisValidation.mode})</span>
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            <span>❌ QRIS string tidak valid</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-gray-400 mt-2 flex items-start gap-1.5">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    Masukkan QRIS string (EMV QR payload) yang didapat dari provider QRIS Anda. Sistem akan otomatis menyesuaikan nominal per transaksi.
+                  </p>
+                </div>
+              )}
+
+              {/* Static QRIS Image (for Static mode / fallback) */}
+              <div>
+                <label className="block text-sm font-black text-[#1a1a1a] mb-2 flex items-center gap-2">
+                  <Upload className="w-4 h-4" /> {qrisMode === 'static' ? 'Gambar QRIS' : 'Gambar QRIS Fallback (Opsional)'}
+                </label>
+                <input
+                  type="text"
+                  value={qrisImageUrl}
+                  onChange={(e) => setQrisImageUrl(e.target.value)}
+                  className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none"
+                  placeholder="https://example.com/qris.png"
+                />
+                <div className="flex items-start gap-2 mt-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 border-3 border-[#1a1a1a] rounded-lg text-xs font-bold cursor-pointer hover:bg-neu-yellow/20 shadow-[2px_2px_0_0_#1a1a1a] shrink-0">
+                    <Upload className="w-3.5 h-3.5" /> Upload
+                    <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const uploadForm = new FormData()
+                      uploadForm.append('file', file)
+                      try {
+                        const res = await fetch('/api/upload', { method: 'POST', body: uploadForm })
+                        if (res.ok) {
+                          const data = await res.json()
+                          setQrisImageUrl(data.url)
+                        }
+                      } catch (error) { console.error('Upload error:', error) }
+                      e.target.value = ''
+                    }} />
+                  </label>
+                  {qrisImageUrl && (
+                    <button onClick={() => setQrisImageUrl('')} className="text-xs font-bold text-neu-red hover:underline">Hapus gambar</button>
+                  )}
+                </div>
+                {qrisImageUrl && (
+                  <div className="mt-3 text-center">
+                    <img src={qrisImageUrl} alt="QRIS" className="w-40 mx-auto border-3 border-[#1a1a1a] rounded-lg shadow-[3px_3px_0_0_#1a1a1a]" />
+                  </div>
+                )}
+                {!qrisImageUrl && qrisMode === 'static' && (
+                  <div className="mt-3 bg-neu-cream border-3 border-dashed border-[#1a1a1a] rounded-xl p-8 text-center">
+                    <QrCode className="w-12 h-12 mx-auto text-gray-300 mb-2" />
+                    <p className="text-sm font-bold text-gray-500">Belum ada gambar QRIS</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Save QRIS Settings */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  onClick={saveQrisSettings}
+                  disabled={isSavingQris}
+                  className={`px-6 py-3 text-sm font-black border-3 border-[#1a1a1a] rounded-xl flex items-center gap-2 transition-all ${
+                    isSavingQris
+                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      : 'bg-neu-green text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                  }`}
+                >
+                  {isSavingQris ? (
+                    <><div className="w-4 h-4 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" /> Menyimpan...</>
+                  ) : (
+                    <><Save className="w-4 h-4" /> Simpan Pengaturan QRIS</>
+                  )}
+                </button>
+                {qrisSaved && (
+                  <span className="text-sm font-black text-neu-green flex items-center gap-1">
+                    <CheckCircle className="w-4 h-4" /> Tersimpan!
+                  </span>
+                )}
               </div>
             </div>
-            {qrisMethod && (
-              <button onClick={() => toggleEnabled(qrisMethod)} className={`px-3 py-1.5 text-xs font-medium rounded-lg ${qrisMethod.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                {qrisMethod.enabled ? '✅ Aktif' : 'Nonaktif'}
-              </button>
-            )}
           </div>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5"><Upload className="w-4 h-4" /> URL Gambar QRIS</label>
-              <input type="text" value={qrisMethod?.imageUrl || ''} onChange={async (e) => { if (qrisMethod) { await fetch(`/api/payment-methods/${qrisMethod.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageUrl: e.target.value }) }); await fetchPaymentMethods() } }} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="https://example.com/qris.png" />
+
+          {/* QRIS Info Box */}
+          <div className="bg-neu-blue/10 border-3 border-neu-blue rounded-xl p-5 shadow-[3px_3px_0_0_#1a1a1a]">
+            <h4 className="font-black text-sm text-neu-blue flex items-center gap-2 mb-2">
+              <Info className="w-4 h-4" /> Cara Kerja QRIS Dinamis
+            </h4>
+            <div className="space-y-2 text-xs font-semibold text-gray-600">
+              <p className="flex items-start gap-2"><span className="font-black text-neu-blue">1.</span> Masukkan QRIS String (EMV payload) dari provider QRIS Anda</p>
+              <p className="flex items-start gap-2"><span className="font-black text-neu-blue">2.</span> Klik &quot;Validasi QRIS&quot; untuk memastikan string valid</p>
+              <p className="flex items-start gap-2"><span className="font-black text-neu-blue">3.</span> Simpan pengaturan - sistem akan otomatis generate QR dengan nominal yang sesuai setiap transaksi</p>
+              <p className="flex items-start gap-2"><span className="font-black text-neu-blue">4.</span> Saat user checkout dan pilih QRIS, QR yang ditampilkan sudah sesuai harga produk</p>
             </div>
-            {qrisMethod?.imageUrl && (
-              <div className="text-center"><img src={qrisMethod.imageUrl} alt="QRIS" className="w-48 mx-auto border border-gray-200 rounded-lg" /></div>
-            )}
-            {!qrisMethod?.imageUrl && (
-              <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg p-8 text-center">
-                <QrCode className="w-10 h-10 mx-auto text-gray-300 mb-2" />
-                <p className="text-sm text-gray-500">Belum ada gambar QRIS</p>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -1004,84 +1247,84 @@ function PaymentMethodsTab() {
       {(activeSection === 'ewallet' || activeSection === 'bank') && (
         <div>
           <div className="flex items-center justify-between mb-5">
-            <p className="text-sm text-gray-500">{filteredMethods.length} {activeSection === 'ewallet' ? 'e-wallet' : 'bank'}</p>
-            <button onClick={() => { resetForm(); setFormData({ ...formData, type: activeSection }); setShowForm(true) }} className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors">
+            <p className="text-sm font-bold text-gray-500">{filteredMethods.length} {activeSection === 'ewallet' ? 'e-wallet' : 'bank'}</p>
+            <button onClick={() => { resetForm(); setFormData({ ...formData, type: activeSection }); setShowForm(true) }} className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1a1a1a] text-white text-sm font-black border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] hover:shadow-[4px_4px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all">
               <Plus className="w-4 h-4" /> Tambah {activeSection === 'ewallet' ? 'E-Wallet' : 'Bank'}
             </button>
           </div>
 
           {showForm && (
-            <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+            <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 mb-6 shadow-[5px_5px_0_0_#1a1a1a]">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-semibold text-gray-900">{editingId ? 'Edit' : 'Tambah'} {activeSection === 'ewallet' ? 'E-Wallet' : 'Bank'}</h3>
-                <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+                <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit' : 'Tambah'} {activeSection === 'ewallet' ? 'E-Wallet' : 'Bank'}</h3>
+                <button onClick={resetForm} className="p-1 hover:bg-neu-red/20 rounded-lg border-2 border-[#1a1a1a]"><X className="w-5 h-5 text-[#1a1a1a]" /></button>
               </div>
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama *</label>
-                    <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder={activeSection === 'ewallet' ? 'DANA' : 'BCA'} />
+                    <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Nama *</label>
+                    <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[4px_4px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none" placeholder={activeSection === 'ewallet' ? 'DANA' : 'BCA'} />
                   </div>
                   <div className="flex gap-3">
                     <div className="w-16">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Icon</label>
-                      <input type="text" value={formData.icon} onChange={(e) => setFormData({ ...formData, icon: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="💙" />
+                      <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Icon</label>
+                      <input type="text" value={formData.icon} onChange={(e) => setFormData({ ...formData, icon: e.target.value })} className="w-full px-3 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm text-center shadow-[2px_2px_0_0_#1a1a1a] outline-none" placeholder="💙" />
                     </div>
                     <div className="flex-1">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Warna</label>
-                      <input type="color" value={formData.color} onChange={(e) => setFormData({ ...formData, color: e.target.value })} className="w-full h-[38px] border border-gray-300 rounded-lg cursor-pointer" />
+                      <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Warna</label>
+                      <input type="color" value={formData.color} onChange={(e) => setFormData({ ...formData, color: e.target.value })} className="w-full h-[42px] border-3 border-[#1a1a1a] rounded-xl cursor-pointer shadow-[2px_2px_0_0_#1a1a1a]" />
                     </div>
                   </div>
                 </div>
                 {activeSection === 'ewallet' && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Nomor E-Wallet</label>
-                    <input type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="08xxxxxxxxxx" />
+                    <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Nomor E-Wallet</label>
+                    <input type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[4px_4px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none" placeholder="08xxxxxxxxxx" />
                   </div>
                 )}
                 {activeSection === 'bank' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Nomor Rekening</label>
-                      <input type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="1234567890" />
+                      <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Nomor Rekening</label>
+                      <input type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[4px_4px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none" placeholder="1234567890" />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Pemilik Rekening</label>
-                      <input type="text" value={formData.accountName} onChange={(e) => setFormData({ ...formData, accountName: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="John Doe" />
+                      <label className="block text-sm font-black text-[#1a1a1a] mb-1.5">Nama Pemilik Rekening</label>
+                      <input type="text" value={formData.accountName} onChange={(e) => setFormData({ ...formData, accountName: e.target.value })} className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[4px_4px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none" placeholder="John Doe" />
                     </div>
                   </div>
                 )}
                 <div className="flex gap-3 pt-2">
-                  <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
-                  <button onClick={resetForm} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
+                  <button onClick={handleSave} className="px-5 py-2.5 bg-neu-green text-[#1a1a1a] text-sm font-black border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] hover:shadow-[4px_4px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
+                  <button onClick={resetForm} className="px-5 py-2.5 bg-white border-3 border-[#1a1a1a] text-[#1a1a1a] text-sm font-black rounded-xl shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] transition-all">Batal</button>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {filteredMethods.length === 0 ? (
-              <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">{activeSection === 'ewallet' ? <Smartphone className="w-8 h-8 text-gray-400" /> : <Building2 className="w-8 h-8 text-gray-400" />}</div>
-                <p className="text-base font-medium text-gray-700">Belum Ada {activeSection === 'ewallet' ? 'E-Wallet' : 'Bank'}</p>
+              <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-12 text-center shadow-[5px_5px_0_0_#1a1a1a]">
+                <div className="w-16 h-16 bg-neu-yellow border-3 border-[#1a1a1a] rounded-full flex items-center justify-center mx-auto mb-3 shadow-[2px_2px_0_0_#1a1a1a]">{activeSection === 'ewallet' ? <Smartphone className="w-8 h-8 text-[#1a1a1a]" /> : <Building2 className="w-8 h-8 text-[#1a1a1a]" />}</div>
+                <p className="text-base font-black text-[#1a1a1a]">Belum Ada {activeSection === 'ewallet' ? 'E-Wallet' : 'Bank'}</p>
               </div>
             ) : (
               filteredMethods.map((method) => (
-                <div key={method.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between shadow-sm">
+                <div key={method.id} className="bg-white border-3 border-[#1a1a1a] rounded-xl p-4 flex items-center justify-between shadow-[3px_3px_0_0_#1a1a1a] hover:shadow-[4px_4px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style={{ background: method.color || '#f5f0e8' }}>{method.icon || (method.type === 'ewallet' ? '📱' : '🏦')}</div>
+                    <div className="w-11 h-11 rounded-xl border-2 border-[#1a1a1a] flex items-center justify-center text-lg shadow-[2px_2px_0_0_#1a1a1a]" style={{ background: method.color || '#f5f0e8' }}>{method.icon || (method.type === 'ewallet' ? '📱' : '🏦')}</div>
                     <div>
-                      <p className="font-medium text-gray-900">{method.name}</p>
-                      {method.type === 'ewallet' && method.accountNo && <p className="text-xs text-gray-500">{method.accountNo}</p>}
-                      {method.type === 'bank' && <p className="text-xs text-gray-500">{method.accountNo}{method.accountName ? ` a/n ${method.accountName}` : ''}</p>}
+                      <p className="font-black text-[#1a1a1a]">{method.name}</p>
+                      {method.type === 'ewallet' && method.accountNo && <p className="text-xs font-semibold text-gray-500">{method.accountNo}</p>}
+                      {method.type === 'bank' && <p className="text-xs font-semibold text-gray-500">{method.accountNo}{method.accountName ? ` a/n ${method.accountName}` : ''}</p>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button onClick={() => toggleEnabled(method)} title={method.enabled ? 'Nonaktifkan' : 'Aktifkan'}>
-                      {method.enabled ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
+                      {method.enabled ? <ToggleRight className="w-8 h-8 text-neu-green" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
                     </button>
-                    <button onClick={() => handleEdit(method)} className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-500" /></button>
-                    <button onClick={() => handleDelete(method.id)} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4 text-red-400" /></button>
+                    <button onClick={() => handleEdit(method)} className="p-2 hover:bg-neu-yellow/20 rounded-lg border-2 border-transparent hover:border-[#1a1a1a]"><Pencil className="w-4 h-4 text-[#1a1a1a]" /></button>
+                    <button onClick={() => handleDelete(method.id)} className="p-2 hover:bg-neu-red/20 rounded-lg border-2 border-transparent hover:border-[#1a1a1a]"><Trash2 className="w-4 h-4 text-neu-red" /></button>
                   </div>
                 </div>
               ))
