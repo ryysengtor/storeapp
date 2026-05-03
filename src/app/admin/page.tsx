@@ -2,8 +2,9 @@
 
 import { useStore } from '@/lib/store'
 import { useState, useEffect } from 'react'
-import { Shield, Eye, EyeOff, AlertCircle } from 'lucide-react'
+import { Shield, Eye, EyeOff, AlertCircle, Database } from 'lucide-react'
 import AdminDashboard from '@/components/admin/AdminDashboard'
+import SupabaseSetup from '@/components/store/SupabaseSetup'
 
 export default function AdminPage() {
   const { adminToken, setAdminToken } = useStore()
@@ -13,6 +14,29 @@ export default function AdminPage() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [supabaseStatus, setSupabaseStatus] = useState<'checking' | 'not-configured' | 'configured'>('checking')
+
+  // Check Supabase connection
+  useEffect(() => {
+    const checkSupabase = async () => {
+      try {
+        const res = await fetch('/api/setup/status')
+        if (res.ok) {
+          const data = await res.json()
+          if (data.connected) {
+            setSupabaseStatus('configured')
+          } else {
+            setSupabaseStatus('not-configured')
+          }
+        } else {
+          setSupabaseStatus('not-configured')
+        }
+      } catch {
+        setSupabaseStatus('not-configured')
+      }
+    }
+    checkSupabase()
+  }, [])
 
   useEffect(() => {
     if (adminToken) {
@@ -21,6 +45,21 @@ export default function AdminPage() {
       setIsAuthenticated(false)
     }
   }, [adminToken])
+
+  // Show Supabase setup if not connected
+  if (supabaseStatus === 'not-configured') {
+    return <SupabaseSetup />
+  }
+
+  if (supabaseStatus === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FFF8E7]">
+        <div className="w-12 h-12 bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl flex items-center justify-center shadow-[4px_4px_0_0_#1a1a1a] animate-bounce">
+          <Database className="w-6 h-6 text-[#1a1a1a]" />
+        </div>
+      </div>
+    )
+  }
 
   const handleLogin = async () => {
     if (!username || !password) {

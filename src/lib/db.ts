@@ -1,878 +1,1000 @@
-import { getSupabaseAdmin, isSupabaseConfigured } from '@/lib/supabase'
-import { PrismaClient } from '@prisma/client'
+/**
+ * Database Client — Supabase ONLY
+ *
+ * This module exports a unified `db` object that mirrors the Prisma-style API
+ * surface but delegates every operation to Supabase (PostgreSQL via PostgREST).
+ *
+ * CRITICAL: Always call `getSupabaseAdmin()` as a function — never cache it at
+ * module scope — because the client is lazy-initialised from environment vars.
+ *
+ * MAPPING: PostgreSQL columns use snake_case (e.g. `created_at`) but the
+ * API routes and frontend expect camelCase (e.g. `createdAt`). This module
+ * automatically converts:
+ *   - SELECT results:  snake_case → camelCase  (via mapToCamel)
+ *   - INSERT/UPDATE:   camelCase → snake_case  (via mapToSnake)
+ *   - WHERE / ORDER BY: camelCase field names → snake_case column names
+ */
 
-// Prisma client (fallback when Supabase is not configured)
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined
+import { getSupabaseAdmin, isSupabaseConfigured } from '@/lib/supabase'
+
+// ---------------------------------------------------------------------------
+// Key-mapping utilities
+// ---------------------------------------------------------------------------
+
+/**
+ * Convert a snake_case string to camelCase.
+ * e.g. 'created_at' → 'createdAt', 'transaction_code' → 'transactionCode'
+ */
+function snakeToCamel(str: string): string {
+  return str.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())
 }
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: ['query'],
-  })
+/**
+ * Convert a camelCase string to snake_case.
+ * e.g. 'createdAt' → 'created_at', 'transactionCode' → 'transaction_code'
+ */
+function camelToSnake(str: string): string {
+  return str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+}
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+/**
+ * Recursively convert all keys in an object (or array of objects) from
+ * snake_case to camelCase. Handles nested objects and arrays.
+ *
+ * Special handling:
+ *  - `null` and primitive values are returned as-is
+ *  - Arrays are mapped element-wise
+ *  - Objects have their keys converted and values processed recursively
+ */
+function mapToCamel<T>(value: T): any {
+  if (value === null || value === undefined) return value
+  if (Array.isArray(value)) return value.map(mapToCamel)
+  if (typeof value !== 'object') return value
+  if (value instanceof Date) return value
 
-// Unified database client that uses Supabase when available, Prisma as fallback
-// Export `db` for backward compatibility - this redirects to Supabase
+  const result: Record<string, any> = {}
+  for (const [key, val] of Object.entries(value)) {
+    result[snakeToCamel(key)] = mapToCamel(val)
+  }
+  return result
+}
+
+/**
+ * Recursively convert all keys in an object (or array of objects) from
+ * camelCase to snake_case. Used for INSERT / UPDATE payloads.
+ *
+ * Handles:
+ *  - `null` and primitive values are returned as-is
+ *  - Arrays are mapped element-wise
+ *  - Objects have their keys converted and values processed recursively
+ */
+function mapToSnake<T>(value: T): any {
+  if (value === null || value === undefined) return value
+  if (Array.isArray(value)) return value.map(mapToSnake)
+  if (typeof value !== 'object') return value
+  if (value instanceof Date) return value
+
+  const result: Record<string, any> = {}
+  for (const [key, val] of Object.entries(value)) {
+    result[camelToSnake(key)] = mapToSnake(val)
+  }
+  return result
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Throw a descriptive error when Supabase env vars are missing. */
+function requireSupabase(): void {
+  if (!isSupabaseConfigured()) {
+    throw new Error(
+      'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in your .env file.'
+    )
+  }
+}
+
+/**
+ * Apply a Prisma-style `orderBy` to a Supabase query.
+ * Supports `{ field: 'asc' | 'desc' }` and multi-key variants.
+ * Field names are converted from camelCase to snake_case for the database.
+ */
+function applyOrderBy(query: any, orderBy?: Record<string, string>) {
+  if (!orderBy) return query
+  for (const [field, direction] of Object.entries(orderBy)) {
+    query = query.order(camelToSnake(field), { ascending: direction === 'asc' })
+  }
+  return query
+}
+
+/**
+ * Apply a flat `where` clause to a Supabase query.
+ * For each key/value pair where the value is a primitive, adds an `.eq()`.
+ * Key names are converted from camelCase to snake_case for the database.
+ * Skips `null` values and objects (callers handle those specially).
+ */
+function applyWhere(query: any, where?: Record<string, any>) {
+  if (!where) return query
+  for (const [key, value] of Object.entries(where)) {
+    if (value === null || value === undefined) continue
+    if (typeof value === 'object') continue // handled per-entity
+    query = query.eq(camelToSnake(key), value)
+  }
+  return query
+}
+
+// ---------------------------------------------------------------------------
+// db — the public API
+// ---------------------------------------------------------------------------
+
 export const db = {
-  // Check which backend to use
-  get isSupabase() {
-    return isSupabaseConfigured()
-  },
 
-  // ============= CATEGORIES =============
+  // =====================================================================
+  // CATEGORIES
+  // =====================================================================
   category: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('categories').select('*')
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
-      }
-      return prisma.category.findMany(args)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('categories').select('*')
+      query = applyWhere(query, args?.where)
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('categories')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
-      }
-      return prisma.category.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('categories')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('categories')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.category.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('categories')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('categories')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.category.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('categories')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('categories')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.category.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('categories')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= BADGES =============
+  // =====================================================================
+  // BADGES
+  // =====================================================================
   badge: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('badges').select('*')
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
-      }
-      return prisma.badge.findMany(args)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('badges').select('*')
+      query = applyWhere(query, args?.where)
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('badges')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
-      }
-      return prisma.badge.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('badges')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('badges')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.badge.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('badges')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('badges')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.badge.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('badges')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('badges')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.badge.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('badges')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= PRODUCTS =============
+  // =====================================================================
+  // PRODUCTS
+  //
+  // Products carry joined relations: category, badges (via product_badges),
+  // and variants. The badge join returns [{ badge: {...} }] which we
+  // transform to match the Prisma-style shape consumers expect.
+  // =====================================================================
   product: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('products').select(`
-          *,
-          category:categories(*),
-          badges:product_badges(badge:badges(*)),
-          variants:variants(*)
-        `)
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (value === null) continue
-            if (typeof value === 'object' && value !== null) {
-              // Handle nested filters
-              if ((value as any).categoryId) {
-                query = query.eq('categoryId', (value as any).categoryId)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('products').select(`
+        *,
+        category:categories(*),
+        badges:product_badges(badge:badges(*)),
+        variants:variants(*)
+      `)
+
+      // Handle where clause — support flat fields and nested { categoryId }
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (value === null || value === undefined) continue
+          if (typeof value === 'object') {
+            // e.g. { categoryId: '...' }
+            for (const [subKey, subValue] of Object.entries(value)) {
+              if (subValue !== null && subValue !== undefined) {
+                query = query.eq(camelToSnake(subKey), subValue)
               }
-            } else {
-              query = query.eq(key, value)
             }
+          } else {
+            query = query.eq(camelToSnake(key), value)
           }
         }
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        // Transform to match Prisma response format
-        return (data || []).map((p: any) => ({
-          ...p,
-          badges: p.badges?.map((pb: any) => ({ badge: pb.badge })) || [],
-        }))
       }
-      return prisma.product.findMany({
-        ...args,
-        include: {
-          category: true,
-          badges: { include: { badge: true } },
-          variants: true,
-        },
+
+      query = applyOrderBy(query, args?.orderBy)
+
+      const { data, error } = await query
+      if (error) throw error
+
+      // Transform badges from [{ badge: {...} }] (Supabase join) to
+      // [{ badge: {...} }] — same shape, just ensuring the array exists,
+      // and applying camelCase mapping throughout.
+      return (data || []).map((p: any) => {
+        const mapped = mapToCamel(p)
+        // The badge join returns product_badges rows: [{ badge: { snake_case... } }]
+        // After mapToCamel, the nested badge objects already have camelCase keys.
+        mapped.badges = p.badges?.map((pb: any) => ({ badge: mapToCamel(pb.badge) })) || []
+        return mapped
       })
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { select } = args
-        const selectFields = select
-          ? Array.isArray(select)
-            ? select.join(',')
-            : undefined
-          : `
+      requireSupabase()
+
+      // When a specific select is provided, use it directly
+      const selectFields = args.select
+        ? Array.isArray(args.select)
+          ? args.select.map((f: string) => camelToSnake(f)).join(',')
+          : undefined
+        : `
           *,
           category:categories(*),
           badges:product_badges(badge:badges(*)),
           variants:variants(*)
         `
 
-        const { data, error } = await supabaseAdmin
-          .from('products')
-          .select(selectFields || undefined)
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        if (data && data.badges) {
-          data.badges = data.badges?.map((pb: any) => ({ badge: pb.badge })) || []
-        }
-        return data
+      const { data, error } = await getSupabaseAdmin()
+        .from('products')
+        .select(selectFields || undefined)
+        .eq('id', args.where.id)
+        .single()
+
+      if (error && error.code !== 'PGRST116') throw error
+      if (!data) return null
+
+      const mapped = mapToCamel(data)
+      if (data.badges) {
+        mapped.badges = data.badges?.map((pb: any) => ({ badge: mapToCamel(pb.badge) })) || []
       }
-      return prisma.product.findUnique({
-        ...args,
-        include: args.select ? undefined : {
-          category: true,
-          badges: { include: { badge: true } },
-          variants: true,
-        },
-      })
+      return mapped
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { badges, variants, ...productData } = args.data
-        const { data, error } = await supabaseAdmin
-          .from('products')
-          .insert(productData)
-          .select()
-          .single()
-        if (error) throw error
+      requireSupabase()
 
-        // Create badges if provided
-        if (badges?.length) {
-          const badgeInserts = badges.map((badgeId: string) => ({
-            productId: data.id,
-            badgeId,
-          }))
-          await getSupabaseAdmin().from('product_badges').insert(badgeInserts)
-        }
+      // Separate out relation fields — they are handled in their own tables
+      const { badges, variants, ...productData } = args.data
 
-        // Create variants if provided
-        if (variants?.create?.length) {
-          const variantInserts = variants.create.map((v: any) => ({
-            ...v,
-            productId: data.id,
-          }))
-          await getSupabaseAdmin().from('variants').insert(variantInserts)
-        }
+      // Convert product scalar data to snake_case for insertion
+      const { data, error } = await getSupabaseAdmin()
+        .from('products')
+        .insert(mapToSnake(productData))
+        .select()
+        .single()
+      if (error) throw error
 
-        // Re-fetch with relations
-        return db.product.findUnique({ where: { id: data.id } })
+      // Insert product-badge links
+      if (badges?.length) {
+        const badgeInserts = badges.map((badgeId: string) => ({
+          product_id: data.id,
+          badge_id: badgeId,
+        }))
+        const { error: badgeError } = await getSupabaseAdmin()
+          .from('product_badges')
+          .insert(badgeInserts)
+        if (badgeError) throw badgeError
       }
-      return prisma.product.create({
-        ...args,
-        include: {
-          category: true,
-          badges: { include: { badge: true } },
-          variants: true,
-        },
-      })
+
+      // Insert variants (Prisma-style: variants.create: [...])
+      if (variants?.create?.length) {
+        const variantInserts = variants.create.map((v: any) => ({
+          ...mapToSnake(v),
+          product_id: data.id,
+        }))
+        const { error: variantError } = await getSupabaseAdmin()
+          .from('variants')
+          .insert(variantInserts)
+        if (variantError) throw variantError
+      }
+
+      // Re-fetch with full relations so the caller gets a consistent shape
+      return db.product.findUnique({ where: { id: data.id } })
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { badges, variants, ...productData } = args.data
-        const { data, error } = await supabaseAdmin
+      requireSupabase()
+
+      const { badges, variants, ...productData } = args.data
+
+      // Update the product row itself (only if there are scalar fields)
+      if (Object.keys(productData).length > 0) {
+        const { error } = await getSupabaseAdmin()
           .from('products')
-          .update(productData)
+          .update(mapToSnake(productData))
           .eq('id', args.where.id)
           .select()
           .single()
         if (error) throw error
-
-        // Update badges if provided
-        if (badges?.set !== undefined) {
-          await supabaseAdmin
-            .from('product_badges')
-            .delete()
-            .eq('productId', args.where.id)
-          if (badges.set.length) {
-            const badgeInserts = badges.set.map((b: any) => ({
-              productId: args.where.id,
-              badgeId: b.id,
-            }))
-            await getSupabaseAdmin().from('product_badges').insert(badgeInserts)
-          }
-        }
-
-        // Update variants if provided
-        if (variants) {
-          // Delete existing variants
-          await supabaseAdmin
-            .from('variants')
-            .delete()
-            .eq('productId', args.where.id)
-          // Create new variants
-          if (variants.create?.length) {
-            const variantInserts = variants.create.map((v: any) => ({
-              ...v,
-              productId: args.where.id,
-            }))
-            await getSupabaseAdmin().from('variants').insert(variantInserts)
-          }
-        }
-
-        return db.product.findUnique({ where: { id: args.where.id } })
       }
-      return prisma.product.update({
-        ...args,
-        include: {
-          category: true,
-          badges: { include: { badge: true } },
-          variants: true,
-        },
-      })
-    },
-    delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('products')
+
+      // Replace badge links if provided (Prisma-style: badges.set: [{id}])
+      if (badges?.set !== undefined) {
+        const { error: deleteBadgeError } = await getSupabaseAdmin()
+          .from('product_badges')
           .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
+          .eq('product_id', args.where.id)
+        if (deleteBadgeError) throw deleteBadgeError
+
+        if (badges.set.length) {
+          const badgeInserts = badges.set.map((b: any) => ({
+            product_id: args.where.id,
+            badge_id: b.id,
+          }))
+          const { error: insertBadgeError } = await getSupabaseAdmin()
+            .from('product_badges')
+            .insert(badgeInserts)
+          if (insertBadgeError) throw insertBadgeError
+        }
       }
-      return prisma.product.delete(args)
+
+      // Replace all variants if provided
+      if (variants) {
+        const { error: deleteVariantError } = await getSupabaseAdmin()
+          .from('variants')
+          .delete()
+          .eq('product_id', args.where.id)
+        if (deleteVariantError) throw deleteVariantError
+
+        if (variants.create?.length) {
+          const variantInserts = variants.create.map((v: any) => ({
+            ...mapToSnake(v),
+            product_id: args.where.id,
+          }))
+          const { error: insertVariantError } = await getSupabaseAdmin()
+            .from('variants')
+            .insert(variantInserts)
+          if (insertVariantError) throw insertVariantError
+        }
+      }
+
+      return db.product.findUnique({ where: { id: args.where.id } })
+    },
+
+    delete: async (args: any) => {
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('products')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= PRODUCT BADGE (join table) =============
+  // =====================================================================
+  // PRODUCT BADGE (join table)
+  // =====================================================================
   productBadge: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('product_badges').select(`
-          *, badge:badges(*)
-        `)
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (typeof value === 'object' && value !== null) {
-              if ((value as any).every) {
-                query = query.in(key, (value as any).every)
-              }
-            } else {
-              query = query.eq(key, value)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('product_badges').select(`
+        *, badge:badges(*)
+      `)
+
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (typeof value === 'object' && value !== null) {
+            // Support Prisma-style { productId: { every: [...] } }
+            if ((value as any).every) {
+              query = query.in(camelToSnake(key), (value as any).every)
             }
+          } else {
+            query = query.eq(camelToSnake(key), value)
           }
         }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
       }
-      return prisma.productBadge.findMany(args)
+
+      const { data, error } = await query
+      if (error) throw error
+      return (data || []).map((d: any) => {
+        const mapped = mapToCamel(d)
+        // Ensure the nested badge object also gets mapped
+        if (d.badge) {
+          mapped.badge = mapToCamel(d.badge)
+        }
+        return mapped
+      })
+    },
+
+    deleteMany: async (args: any) => {
+      requireSupabase()
+      let query = getSupabaseAdmin().from('product_badges').delete()
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (value !== null && value !== undefined) {
+            query = query.eq(camelToSnake(key), value)
+          }
+        }
+      }
+      const { error } = await query
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= VARIANTS =============
+  // =====================================================================
+  // VARIANTS
+  // =====================================================================
   variant: {
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('variants')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
-      }
-      return prisma.variant.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('variants')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('variants').select('*')
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            query = query.eq(key, value)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('variants').select('*')
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          query = query.eq(camelToSnake(key), value)
+        }
+      }
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
+    },
+
+    deleteMany: async (args: any) => {
+      requireSupabase()
+      let query = getSupabaseAdmin().from('variants').delete()
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (value !== null && value !== undefined) {
+            query = query.eq(camelToSnake(key), value)
           }
         }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
       }
-      return prisma.variant.findMany(args)
+      const { error } = await query
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= ACCOUNT STOCK =============
+  // =====================================================================
+  // ACCOUNT STOCK
+  //
+  // The `isUsed` boolean is returned as-is from PostgreSQL. With mapToCamel
+  // the `is_used` column is automatically converted to `isUsed`.
+  // =====================================================================
   accountStock: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('account_stock').select('*')
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (typeof value === 'object' && value !== null) {
-              for (const [subKey, subValue] of Object.entries(value as any)) {
-                query = query.eq(subKey, subValue)
-              }
-            } else {
-              query = query.eq(key, value)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('account_stock').select('*')
+
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (typeof value === 'object' && value !== null) {
+            // Flatten nested where, e.g. { product: { id: '...' } }
+            for (const [subKey, subValue] of Object.entries(value as any)) {
+              query = query.eq(camelToSnake(subKey), subValue)
             }
+          } else {
+            query = query.eq(camelToSnake(key), value)
           }
         }
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return (data || []).map((d: any) => ({
-          ...d,
-          isUsed: d.isUsed,
-        }))
       }
-      return prisma.accountStock.findMany(args)
+
+      query = applyOrderBy(query, args?.orderBy)
+
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findFirst: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('account_stock').select('*')
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (typeof value === 'object' && value !== null) {
-              for (const [subKey, subValue] of Object.entries(value as any)) {
-                query = query.eq(subKey, subValue)
-              }
-            } else {
-              query = query.eq(key, value)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('account_stock').select('*')
+
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (typeof value === 'object' && value !== null) {
+            for (const [subKey, subValue] of Object.entries(value as any)) {
+              query = query.eq(camelToSnake(subKey), subValue)
             }
+          } else {
+            query = query.eq(camelToSnake(key), value)
           }
         }
-        query = query.limit(1)
-        const { data, error } = await query
-        if (error) throw error
-        const item = data?.[0]
-        return item ? { ...item, isUsed: item.isUsed } : null
       }
-      return prisma.accountStock.findFirst(args)
+
+      query = query.limit(1)
+      const { data, error } = await query
+      if (error) throw error
+      const item = data?.[0]
+      return item ? mapToCamel(item) : null
     },
+
+    findUnique: async (args: any) => {
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('account_stock')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
+    },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('account_stock')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, isUsed: data.isUsed }
-      }
-      return prisma.accountStock.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('account_stock')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('account_stock').update(args.data)
-        if (args.where.id) {
-          query = query.eq('id', args.where.id)
-        }
-        const { data, error } = await query.select().single()
-        if (error) throw error
-        return { ...data, isUsed: data.isUsed }
+      requireSupabase()
+      let query = getSupabaseAdmin().from('account_stock').update(mapToSnake(args.data))
+      if (args.where.id) {
+        query = query.eq('id', args.where.id)
       }
-      return prisma.accountStock.update(args)
+      const { data, error } = await query.select().single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('account_stock')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.accountStock.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('account_stock')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= ORDERS =============
+  // =====================================================================
+  // ORDERS
+  //
+  // Orders join the `users` table for the `user` relation.
+  // =====================================================================
   order: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('orders').select(`
-          *,
-          user:users(id, username)
-        `)
-        if (args?.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (typeof value === 'object' && value !== null) {
-              // Skip complex where clauses for now
-            } else {
-              query = query.eq(key, value)
-            }
-          }
+      requireSupabase()
+      let query = getSupabaseAdmin().from('orders').select(`
+        *,
+        user:users(id, username)
+      `)
+
+      if (args?.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (value === null || value === undefined) continue
+          if (typeof value === 'object') continue // complex — skip for now
+          query = query.eq(camelToSnake(key), value)
         }
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
       }
-      return prisma.order.findMany(args)
+
+      query = applyOrderBy(query, args?.orderBy)
+
+      const { data, error } = await query
+      if (error) throw error
+      // mapToCamel handles nested `user` object automatically
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('orders').select(`
+      requireSupabase()
+      let query = getSupabaseAdmin().from('orders').select(`
+        *,
+        user:users(id, username)
+      `)
+
+      if (args.where.id) {
+        query = query.eq('id', args.where.id)
+      } else if (args.where.transactionCode) {
+        // DB column is `transaction_code`, not `transactionCode`
+        query = query.eq('transaction_code', args.where.transactionCode)
+      }
+
+      const { data, error } = await query.single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
+    },
+
+    findFirst: async (args: any) => {
+      requireSupabase()
+      let query = getSupabaseAdmin().from('orders').select('*')
+
+      if (args.where) {
+        for (const [key, value] of Object.entries(args.where)) {
+          if (value === null || value === undefined) continue
+          if (typeof value === 'object') continue // complex — skip for now
+          query = query.eq(camelToSnake(key), value)
+        }
+      }
+
+      query = query.limit(1)
+      const { data, error } = await query
+      if (error) throw error
+      const item = data?.[0]
+      return item ? mapToCamel(item) : null
+    },
+
+    create: async (args: any) => {
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('orders')
+        .insert(mapToSnake(args.data))
+        .select(`
           *,
           user:users(id, username)
         `)
-        if (args.where.id) {
-          query = query.eq('id', args.where.id)
-        } else if (args.where.transactionCode) {
-          query = query.eq('transactionCode', args.where.transactionCode)
-        }
-        const { data, error } = await query.single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
-      }
-      return prisma.order.findUnique(args)
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
-    findFirst: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('orders').select('*')
-        if (args.where) {
-          for (const [key, value] of Object.entries(args.where)) {
-            if (typeof value === 'object' && value !== null) {
-              // Skip complex where clauses
-            } else {
-              query = query.eq(key, value)
-            }
-          }
-        }
-        query = query.limit(1)
-        const { data, error } = await query
-        if (error) throw error
-        return data?.[0] || null
-      }
-      return prisma.order.findFirst(args)
-    },
-    create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('orders')
-          .insert(args.data)
-          .select(`
-            *,
-            user:users(id, username)
-          `)
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.order.create(args)
-    },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('orders')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select(`
-            *,
-            user:users(id, username)
-          `)
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.order.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('orders')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select(`
+          *,
+          user:users(id, username)
+        `)
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
   },
 
-  // ============= USERS =============
+  // =====================================================================
+  // USERS
+  // =====================================================================
   user: {
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('users').select('*')
-        if (args.where.id) {
-          query = query.eq('id', args.where.id)
-        } else if (args.where.username) {
-          query = query.eq('username', args.where.username)
-        }
-        const { data, error } = await query.single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
+      requireSupabase()
+      let query = getSupabaseAdmin().from('users').select('*')
+      if (args.where.id) {
+        query = query.eq('id', args.where.id)
+      } else if (args.where.username) {
+        query = query.eq('username', args.where.username)
       }
-      return prisma.user.findUnique(args)
+      const { data, error } = await query.single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('users').select('*')
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
-      }
-      return prisma.user.findMany(args)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('users').select('*')
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('users')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.user.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('users')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
   },
 
-  // ============= ADMINS =============
+  // =====================================================================
+  // ADMINS
+  // =====================================================================
   admin: {
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('admins')
-          .select('*')
-          .eq('username', args.where.username)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data
-      }
-      return prisma.admin.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('admins')
+        .select('*')
+        .eq('username', args.where.username)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
   },
 
-  // ============= SETTINGS =============
+  // =====================================================================
+  // SETTINGS
+  //
+  // Settings uses a key/value pair. `upsert` relies on the `key` unique
+  // constraint for on-conflict resolution.
+  // =====================================================================
   setting: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('settings').select('*')
-        if (args?.where?.key?.in) {
-          query = query.in('key', args.where.key.in)
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return data || []
+      requireSupabase()
+      let query = getSupabaseAdmin().from('settings').select('*')
+      // Support Prisma-style { where: { key: { in: [...] } } }
+      if (args?.where?.key?.in) {
+        query = query.in('key', args.where.key.in)
       }
-      return prisma.setting.findMany(args)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     upsert: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('settings')
-          .upsert(
-            { key: args.where.key.key, value: args.update.value },
-            { onConflict: 'key' }
-          )
-          .select()
-          .single()
-        if (error) throw error
-        return data
-      }
-      return prisma.setting.upsert(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('settings')
+        .upsert(
+          { key: args.where.key.key, value: args.update.value },
+          { onConflict: 'key' }
+        )
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
   },
 
-  // ============= PAYMENT METHODS =============
+  // =====================================================================
+  // PAYMENT METHODS
+  //
+  // The `enabled` boolean is automatically mapped by mapToCamel.
+  // =====================================================================
   paymentMethod: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('payment_methods').select('*')
-        if (args?.where?.enabled !== undefined) {
-          query = query.eq('enabled', args.where.enabled)
-        }
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return (data || []).map((d: any) => ({
-          ...d,
-          enabled: d.enabled,
-        }))
+      requireSupabase()
+      let query = getSupabaseAdmin().from('payment_methods').select('*')
+      if (args?.where?.enabled !== undefined) {
+        query = query.eq('enabled', args.where.enabled)
       }
-      return prisma.paymentMethod.findMany(args)
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('payment_methods')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data ? { ...data, enabled: data.enabled } : null
-      }
-      return prisma.paymentMethod.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('payment_methods')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('payment_methods')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.paymentMethod.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('payment_methods')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('payment_methods')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.paymentMethod.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('payment_methods')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('payment_methods')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.paymentMethod.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('payment_methods')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= BANNERS =============
+  // =====================================================================
+  // BANNERS
+  // =====================================================================
   banner: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('banners').select('*')
-        if (args?.orderBy) {
-          const entries = Object.entries(args.orderBy)
-          for (const [field, direction] of entries) {
-            query = query.order(field, { ascending: (direction as string) === 'asc' })
-          }
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return (data || []).map((d: any) => ({
-          ...d,
-          enabled: d.enabled,
-        }))
-      }
-      return prisma.banner.findMany(args)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('banners').select('*')
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('banners')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data ? { ...data, enabled: data.enabled } : null
-      }
-      return prisma.banner.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('banners')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('banners')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.banner.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('banners')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('banners')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.banner.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('banners')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('banners')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.banner.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('banners')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 
-  // ============= AD POPUPS =============
+  // =====================================================================
+  // AD POPUPS
+  // =====================================================================
   adPopup: {
     findMany: async (args?: any) => {
-      if (isSupabaseConfigured()) {
-        let query = getSupabaseAdmin().from('ad_popups').select('*')
-        if (args?.orderBy) {
-          const [field, direction] = Object.entries(args.orderBy)[0] as [string, string]
-          query = query.order(field, { ascending: direction === 'asc' })
-        }
-        const { data, error } = await query
-        if (error) throw error
-        return (data || []).map((d: any) => ({
-          ...d,
-          enabled: d.enabled,
-        }))
-      }
-      return prisma.adPopup.findMany(args)
+      requireSupabase()
+      let query = getSupabaseAdmin().from('ad_popups').select('*')
+      query = applyOrderBy(query, args?.orderBy)
+      const { data, error } = await query
+      if (error) throw error
+      return mapToCamel(data || [])
     },
+
     findUnique: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('ad_popups')
-          .select('*')
-          .eq('id', args.where.id)
-          .single()
-        if (error && error.code !== 'PGRST116') throw error
-        return data ? { ...data, enabled: data.enabled } : null
-      }
-      return prisma.adPopup.findUnique(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('ad_popups')
+        .select('*')
+        .eq('id', args.where.id)
+        .single()
+      if (error && error.code !== 'PGRST116') throw error
+      return data ? mapToCamel(data) : null
     },
+
     create: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('ad_popups')
-          .insert(args.data)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.adPopup.create(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('ad_popups')
+        .insert(mapToSnake(args.data))
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     update: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabaseAdmin
-          .from('ad_popups')
-          .update(args.data)
-          .eq('id', args.where.id)
-          .select()
-          .single()
-        if (error) throw error
-        return { ...data, enabled: data.enabled }
-      }
-      return prisma.adPopup.update(args)
+      requireSupabase()
+      const { data, error } = await getSupabaseAdmin()
+        .from('ad_popups')
+        .update(mapToSnake(args.data))
+        .eq('id', args.where.id)
+        .select()
+        .single()
+      if (error) throw error
+      return mapToCamel(data)
     },
+
     delete: async (args: any) => {
-      if (isSupabaseConfigured()) {
-        const { error } = await supabaseAdmin
-          .from('ad_popups')
-          .delete()
-          .eq('id', args.where.id)
-        if (error) throw error
-        return true
-      }
-      return prisma.adPopup.delete(args)
+      requireSupabase()
+      const { error } = await getSupabaseAdmin()
+        .from('ad_popups')
+        .delete()
+        .eq('id', args.where.id)
+      if (error) throw error
+      return true
     },
   },
 }

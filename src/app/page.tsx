@@ -15,6 +15,7 @@ import BottomNav from '@/components/store/BottomNav'
 import ThemeProvider from '@/components/store/ThemeProvider'
 import AdPopup from '@/components/store/AdPopup'
 import BackgroundMusic from '@/components/store/BackgroundMusic'
+import SupabaseSetup from '@/components/store/SupabaseSetup'
 
 function LoadingScreen() {
   return (
@@ -38,15 +39,39 @@ export default function HomePage() {
   const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, fetchBanners, fetchAdPopup, fetchUserSession, isUserAuthenticated, setIsLoading, isLoading } = useStore()
   const [initialized, setInitialized] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
+  const [supabaseStatus, setSupabaseStatus] = useState<'checking' | 'not-configured' | 'configured'>('checking')
 
-  // Check user auth first
+  // Check Supabase connection first
   useEffect(() => {
+    const checkSupabase = async () => {
+      try {
+        const res = await fetch('/api/setup/status')
+        if (res.ok) {
+          const data = await res.json()
+          if (data.connected) {
+            setSupabaseStatus('configured')
+          } else {
+            setSupabaseStatus('not-configured')
+          }
+        } else {
+          setSupabaseStatus('not-configured')
+        }
+      } catch {
+        setSupabaseStatus('not-configured')
+      }
+    }
+    checkSupabase()
+  }, [])
+
+  // Check user auth
+  useEffect(() => {
+    if (supabaseStatus !== 'configured') return
     const checkAuth = async () => {
       await fetchUserSession()
       setAuthChecked(true)
     }
     checkAuth()
-  }, [])
+  }, [supabaseStatus])
 
   // Fetch data when authenticated
   useEffect(() => {
@@ -67,6 +92,16 @@ export default function HomePage() {
     }
     init()
   }, [authChecked, isUserAuthenticated])
+
+  // Show Supabase setup if not connected
+  if (supabaseStatus === 'not-configured') {
+    return <SupabaseSetup />
+  }
+
+  // Show loading while checking Supabase
+  if (supabaseStatus === 'checking') {
+    return <LoadingScreen />
+  }
 
   // Show loading while checking auth
   if (!authChecked) {

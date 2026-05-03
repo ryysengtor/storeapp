@@ -1,7 +1,29 @@
-import { PrismaClient } from '@prisma/client'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { createServer } from 'http'
 
-const db = new PrismaClient({ log: ['error'] })
+// ============================================================
+// SUPABASE CLIENT
+// ============================================================
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+
+let supabaseAdmin: SupabaseClient | null = null
+
+function getSupabaseAdmin(): SupabaseClient {
+  if (!supabaseAdmin) {
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+      throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
+    }
+    supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  }
+  return supabaseAdmin
+}
+
+function isSupabaseConfigured(): boolean {
+  return !!(SUPABASE_URL && SUPABASE_SERVICE_KEY)
+}
 
 // ============================================================
 // CONFIG
@@ -75,16 +97,28 @@ function getStatusLabel(status: string): string {
 }
 
 // ============================================================
-// DATABASE
+// DATABASE (Supabase)
 // ============================================================
 async function getTelegramSettings(forceRefresh = false): Promise<TelegramSettings | null> {
   const now = Date.now()
   if (!forceRefresh && settings && now - settingsLastFetched < SETTINGS_CACHE_MS) return settings
 
+  if (!isSupabaseConfigured()) {
+    console.error('[DB] Supabase not configured')
+    return null
+  }
+
   try {
-    const result = await db.setting.findMany({ where: { key: { in: ['telegramBotToken', 'telegramChatId'] } } })
+    const { data, error } = await getSupabaseAdmin()
+      .from('settings')
+      .select('key, value')
+      .in('key', ['telegramBotToken', 'telegramChatId'])
+
+    if (error) throw error
+
     const obj: Record<string, string> = {}
-    for (const s of result) obj[s.key] = s.value
+    for (const s of (data || [])) obj[s.key] = s.value
+
     if (obj.telegramBotToken && obj.telegramChatId) {
       settings = { botToken: obj.telegramBotToken, chatId: obj.telegramChatId }
       settingsLastFetched = now
@@ -166,8 +200,8 @@ async function handleIncomingMessage(chatId: number, text: string, fromUser: any
   totalMessagesProcessed++
   console.log(`[BOT] Message from ${fromUser?.username || fromUser?.id}: ${text}`)
 
-  // Bot is notification-only - just inform the user
-  await sendMessage(chatId, `🔔 *Bot Notifikasi Aktif*\n\nBot ini hanya berfungsi untuk mengirim notifikasi otomatis:\n\n🟡 Transaksi Pending\n🟢 Transaksi Sukses\n🔴 Transaksi Dibatalkan\n🆕 User Baru Mendaftar\n\n⚠️ Semua kontrol dikelola melalui *Admin Panel* website.\n\n_Reply markup dan command sudah tidak aktif lagi._`)
+  // Bot is notification-only
+  await sendMessage(chatId, `🔔 *Bot Notifikasi Aktif*\n\nBot ini hanya berfungsi untuk mengirim notifikasi otomatis:\n\n🟡 Transaksi Pending\n🟢 Transaksi Sukses\n🔴 Transaksi Dibatalkan\n🆕 User Baru Mendaftar\n\n⚠️ Semua kontrol dikelola melalui *Admin Panel* website.\n\n_Database: Supabase PostgreSQL_`)
 }
 
 // ============================================================
@@ -265,11 +299,18 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: isPolling ? 'running' : 'stopped',
       configured: !!s,
+      supabase: isSupabaseConfigured(),
       lastActivity: lastActivityTime,
       uptime: Date.now() - botStartTime,
       totalMessagesProcessed,
       consecutiveErrors,
     }))
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, supabase: isSupabaseConfigured() }))
     return
   }
 
@@ -281,31 +322,52 @@ const server = createServer(async (req, res) => {
 // MAIN
 // ============================================================
 async function main() {
-  await db.$connect()
-  console.log('[BOT] DB connected')
+  console.log('[BOT] Initializing with Supabase backend...')
 
-  // Start HTTP server
-  server.listen(BOT_SERVICE_PORT, () => {
-    console.log(`[BOT] HTTP server on port ${BOT_SERVICE_PORT}`)
-  })
-
-  // Initial settings check
-  const s = await getTelegramSettings(true)
-  if (s) {
-    console.log('[BOT] Telegram settings found, starting polling...')
-    await startPolling()
-  } else {
-    console.log('[BOT] No Telegram settings found. Waiting for configuration...')
-    // Poll for settings every 10 seconds
-    const settingsCheck = setInterval(async () => {
-      const settings = await getTelegramSettings(true)
-      if (settings && !isPolling) {
-        console.log('[BOT] Settings detected, starting polling...')
-        clearInterval(settingsCheck)
-        await startPolling()
+  if (!isSupabaseConfigured()) {
+    console.error('[BOT] Supabase not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY')
+    console.log('[BOT] Waiting for Supabase configuration...')
+    const configCheck = setInterval(async () => {
+      if (isSupabaseConfigured()) {
+        console.log('[BOT] Supabase detected, checking settings...')
+        clearInterval(configCheck)
+        const s = await getTelegramSettings(true)
+        if (s) {
+          console.log('[BOT] Telegram settings found, starting polling...')
+          await startPolling()
+        } else {
+          console.log('[BOT] No Telegram settings in database. Waiting for admin configuration...')
+          waitForSettings()
+        }
       }
     }, 10000)
+  } else {
+    // Start HTTP server
+    server.listen(BOT_SERVICE_PORT, () => {
+      console.log(`[BOT] HTTP server on port ${BOT_SERVICE_PORT}`)
+    })
+
+    // Initial settings check
+    const s = await getTelegramSettings(true)
+    if (s) {
+      console.log('[BOT] Telegram settings found, starting polling...')
+      await startPolling()
+    } else {
+      console.log('[BOT] No Telegram settings found. Waiting for configuration...')
+      waitForSettings()
+    }
   }
+}
+
+function waitForSettings() {
+  const settingsCheck = setInterval(async () => {
+    const settings = await getTelegramSettings(true)
+    if (settings && !isPolling) {
+      console.log('[BOT] Settings detected, starting polling...')
+      clearInterval(settingsCheck)
+      await startPolling()
+    }
+  }, 10000)
 }
 
 main().catch((err) => {

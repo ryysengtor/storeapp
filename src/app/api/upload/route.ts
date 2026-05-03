@@ -1,11 +1,25 @@
 import { NextResponse } from 'next/server'
-import { writeFile, mkdir } from 'fs/promises'
-import path from 'path'
 import crypto from 'crypto'
-import { uploadToStorage, isSupabaseConfigured, STORAGE_BUCKETS } from '@/lib/supabase'
+import { uploadToStorage, isSupabaseConfigured, STORAGE_BUCKETS, getStorageUrl } from '@/lib/supabase'
+
+const FOLDER_TO_BUCKET: Record<string, string> = {
+  products: STORAGE_BUCKETS.PRODUCTS,
+  banners: STORAGE_BUCKETS.BANNERS,
+  qris: STORAGE_BUCKETS.QRIS,
+  popup: STORAGE_BUCKETS.POPUP,
+  music: STORAGE_BUCKETS.MUSIC,
+}
 
 export async function POST(request: Request) {
   try {
+    // Check Supabase configuration first
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'Supabase Storage not configured' },
+        { status: 503 }
+      )
+    }
+
     const formData = await request.formData()
     const file = formData.get('file') as File | null
     const folder = (formData.get('folder') as string) || 'products'
@@ -14,8 +28,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 })
     }
 
-    // Validate file type
-    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/svg+xml', 'audio/mpeg', 'audio/mp3']
+    // Validate file type (images + audio)
+    const allowedTypes = [
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/gif',
+      'image/webp',
+      'image/svg+xml',
+      'audio/mpeg',
+      'audio/mp3',
+    ]
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json({ error: 'Invalid file type' }, { status: 400 })
     }
@@ -25,37 +48,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 })
     }
 
-    // Generate unique filename
-    const ext = path.extname(file.name) || '.png'
+    // Generate unique filename with crypto + timestamp
+    const ext = file.name.includes('.') ? '.' + file.name.split('.').pop() : '.png'
     const filename = `${crypto.randomBytes(8).toString('hex')}-${Date.now()}${ext}`
     const storagePath = `${folder}/${filename}`
 
-    // Try Supabase Storage first
-    if (isSupabaseConfigured()) {
-      const bytes = await file.arrayBuffer()
-      const buffer = Buffer.from(bytes)
+    // Map folder to appropriate bucket
+    const bucket = FOLDER_TO_BUCKET[folder] || STORAGE_BUCKETS.UPLOADS
 
-      const bucket = STORAGE_BUCKETS.UPLOADS
-      const result = await uploadToStorage(bucket, storagePath, buffer, file.type)
-
-      if (result.success && result.url) {
-        return NextResponse.json({ url: result.url, filename })
-      }
-      // If Supabase upload fails, fall through to local storage
-      console.warn('Supabase upload failed, falling back to local:', result.error)
-    }
-
-    // Local file system fallback
+    // Upload to Supabase Storage
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads', folder)
-    await mkdir(uploadDir, { recursive: true })
+    const result = await uploadToStorage(bucket, storagePath, buffer, file.type)
 
-    const filePath = path.join(uploadDir, filename)
-    await writeFile(filePath, buffer)
+    if (!result.success) {
+      console.error('Supabase upload failed:', result.error)
+      return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
+    }
 
-    const url = `/uploads/${folder}/${filename}`
+    // Return the public URL from Supabase
+    const url = result.url || getStorageUrl(bucket, storagePath)
     return NextResponse.json({ url, filename })
   } catch (error) {
     console.error('Upload error:', error)
