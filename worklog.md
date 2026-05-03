@@ -25,3 +25,34 @@ Stage Summary:
 - Admin Panel: Full neubrutalism UI with bold borders, hard shadows, modern color scheme, interactive sidebar with color-coded items
 - Badge display: Product cards and detail pages now render badges with gradient backgrounds, GIF animated icons, and hover animations
 - All changes lint-passed and API tested successfully
+
+---
+Task ID: 2
+Agent: Main Agent
+Task: Create full Telegram Bot integration with website - real-time sync, approval, notifications
+
+Work Log:
+- Analyzed existing project structure: Prisma schema, API routes, existing telegram.ts lib, old bot code
+- Rewrote complete mini-services/telegram-bot/index.ts with full feature set
+- Added HTTP server with /health, /restart, /reload-settings, /notify endpoints
+- Added polling loop with error recovery (auto-restart after errors, settings change detection)
+- Added interactive inline keyboard menu system for bot navigation
+- Added command handlers: /start, /help, /transaksi, /transaksi_pending, /transaksi_sukses, /transaksi_dibatalkan, /cek_transaksi, /users, /user, /dashboard, /revenue, /produk, /stok
+- Added callback query handlers: approve, reject, detail, user_detail, cmd navigation
+- Added approve flow with automatic account stock assignment and download link delivery
+- Added reject flow with account stock release
+- Added revenue reporting (/revenue) with per-product breakdown
+- Added account stock monitoring (/stok) with availability status
+- Added pending transaction input flow (type code after pressing Cek Transaksi button)
+- Verified website API already sends Telegram notifications for: new orders, order status changes, user login, user register
+- Verified bot health endpoint responds correctly
+- Both Next.js and Telegram Bot services running successfully
+
+Stage Summary:
+- Telegram Bot is fully integrated with website via shared SQLite database
+- Bot reads/writes same database as website - guaranteed sync
+- All website events automatically trigger Telegram notifications
+- Admin can approve/reject transactions directly from Telegram with inline buttons
+- Bot provides dashboard stats, revenue reports, stock monitoring, user lookup
+- HTTP endpoints allow website to trigger bot restart and settings reload
+- Bot auto-recovers from errors and detects settings changes

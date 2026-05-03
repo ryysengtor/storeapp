@@ -1,35 +1,29 @@
 import { PrismaClient } from '@prisma/client'
+import { createServer } from 'http'
 
-const db = new PrismaClient({
-  log: ['error'],
-})
+const db = new PrismaClient({ log: ['error'] })
 
-// ======== CONFIG ========
-const BOT_POLL_PORT = 3002
-const POLL_TIMEOUT = 35 // seconds for long polling
-const POLL_RETRY_DELAY = 3000 // ms to wait before retrying after error
+// ============================================================
+// CONFIG
+// ============================================================
+const BOT_SERVICE_PORT = 3002
+const POLL_TIMEOUT = 35
+const POLL_RETRY_DELAY = 3000
 const MAX_CONSECUTIVE_ERRORS = 10
-const SETTINGS_CACHE_MS = 15000 // Cache settings for 15 seconds (shorter for faster updates)
+const SETTINGS_CACHE_MS = 15000
 const TELEGRAM_API_BASE = 'https://api.telegram.org/bot'
 
-// ======== TYPES ========
-interface TelegramSettings {
-  botToken: string
-  chatId: string
-}
+// ============================================================
+// TYPES
+// ============================================================
+interface TelegramSettings { botToken: string; chatId: string }
+interface InlineKeyboardButton { text: string; callback_data: string }
+interface InlineKeyboardMarkup { inline_keyboard: InlineKeyboardButton[][] }
 
-interface InlineKeyboardButton {
-  text: string
-  callback_data: string
-}
-
-interface InlineKeyboardMarkup {
-  inline_keyboard: InlineKeyboardButton[][]
-}
-
-// ======== STATE ========
+// ============================================================
+// STATE
+// ============================================================
 let lastUpdateId = 0
-let isRunning = false
 let isPolling = false
 let settings: TelegramSettings | null = null
 let settingsLastFetched = 0
@@ -38,221 +32,31 @@ let botStartTime = Date.now()
 let totalMessagesProcessed = 0
 let totalCallbacksProcessed = 0
 let lastActivityTime: Date | null = null
+let pendingTransactionInput: Map<number, { type: 'cek_transaksi' | 'user_detail'; chatId: number }> = new Map()
 
-// ======== MARKDOWN ESCAPE ========
-// Escape special Markdown characters for Telegram MarkdownV2
-function escapeMarkdown(text: string): string {
-  if (!text) return ''
-  return text.replace(/([_*\[\]()~`>#+\-=|{}.!\\])/g, '\\$1')
-}
-
-// Escape for Markdown (v1) - only escape backticks, asterisks, underscores
+// ============================================================
+// MARKDOWN HELPERS
+// ============================================================
 function escapeMd(text: string): string {
   if (!text) return ''
-  return text
-    .replace(/\\/g, '\\\\')
-    .replace(/\*/g, '\\*')
-    .replace(/_/g, '\\_')
-    .replace(/`/g, '\\`')
-    .replace(/\[/g, '\\[')
+  return text.replace(/\\/g, '\\\\').replace(/\*/g, '\\*').replace(/_/g, '\\_').replace(/`/g, '\\`').replace(/\[/g, '\\[')
 }
 
-// Safe truncate to avoid Telegram message length limits (4096 chars)
 function safeTruncate(text: string, maxLen = 4000): string {
   if (text.length <= maxLen) return text
   return text.substring(0, maxLen - 20) + '\n\n... (truncated)'
 }
 
-// ======== DATABASE HELPERS ========
-async function getTelegramSettings(forceRefresh = false): Promise<TelegramSettings | null> {
-  const now = Date.now()
-  if (!forceRefresh && settings && now - settingsLastFetched < SETTINGS_CACHE_MS) {
-    return settings
-  }
-
-  try {
-    const result = await db.setting.findMany({
-      where: { key: { in: ['telegramBotToken', 'telegramChatId'] } },
-    })
-
-    const obj: Record<string, string> = {}
-    for (const s of result) {
-      obj[s.key] = s.value
-    }
-
-    if (obj.telegramBotToken && obj.telegramChatId) {
-      settings = { botToken: obj.telegramBotToken, chatId: obj.telegramChatId }
-      settingsLastFetched = now
-      return settings
-    }
-  } catch (error) {
-    console.error('[DB] Failed to fetch Telegram settings:', error)
-  }
-
-  return null
-}
-
-function invalidateSettingsCache(): void {
-  settings = null
-  settingsLastFetched = 0
-}
-
-// ======== TELEGRAM API ========
-async function telegramAPI(method: string, body?: Record<string, unknown>): Promise<any> {
-  const s = await getTelegramSettings()
-  if (!s) return null
-
-  const url = `${TELEGRAM_API_BASE}${s.botToken}/${method}`
-  try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 30000) // 30s timeout
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    })
-    clearTimeout(timeout)
-
-    const data = await res.json()
-    if (!data.ok) {
-      console.error(`[TG API] ${method} error:`, data.description || data)
-    }
-    return data
-  } catch (error: any) {
-    if (error.name === 'AbortError') {
-      console.error(`[TG API] ${method} timed out`)
-    } else {
-      console.error(`[TG API] ${method} failed:`, error.message || error)
-    }
-    return null
-  }
-}
-
-async function sendMessage(
-  chatId: string | number,
-  text: string,
-  options?: {
-    parse_mode?: string
-    reply_markup?: InlineKeyboardMarkup
-    disable_web_page_preview?: boolean
-  }
-): Promise<boolean> {
-  // Truncate message if too long
-  const safeText = safeTruncate(text)
-
-  const result = await telegramAPI('sendMessage', {
-    chat_id: chatId,
-    text: safeText,
-    parse_mode: options?.parse_mode || 'Markdown',
-    disable_web_page_preview: options?.disable_web_page_preview ?? true,
-    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-  })
-
-  if (!result?.ok && result?.description?.includes('parse')) {
-    // If Markdown parsing fails, try sending as plain text
-    console.log('[TG] Markdown parse failed, sending as plain text')
-    const plainResult = await telegramAPI('sendMessage', {
-      chat_id: chatId,
-      text: safeText.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
-      disable_web_page_preview: true,
-      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-    })
-    return plainResult?.ok || false
-  }
-
-  return result?.ok || false
-}
-
-async function sendPhoto(
-  chatId: string | number,
-  photoUrl: string,
-  caption?: string,
-  options?: {
-    reply_markup?: InlineKeyboardMarkup
-  }
-): Promise<boolean> {
-  const safeCaption = caption ? safeTruncate(caption, 1024) : ''
-
-  const result = await telegramAPI('sendPhoto', {
-    chat_id: chatId,
-    photo: photoUrl,
-    caption: safeCaption,
-    parse_mode: 'Markdown',
-    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-  })
-
-  if (!result?.ok && result?.description?.includes('parse')) {
-    // If Markdown fails, try without parse_mode
-    const plainResult = await telegramAPI('sendPhoto', {
-      chat_id: chatId,
-      photo: photoUrl,
-      caption: safeCaption.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
-      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-    })
-    return plainResult?.ok || false
-  }
-
-  return result?.ok || false
-}
-
-async function answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {
-  await telegramAPI('answerCallbackQuery', {
-    callback_query_id: callbackQueryId,
-    text: text || '',
-  })
-}
-
-async function editMessageText(
-  chatId: string | number,
-  messageId: number,
-  text: string,
-  options?: {
-    parse_mode?: string
-    reply_markup?: InlineKeyboardMarkup
-  }
-): Promise<boolean> {
-  const safeText = safeTruncate(text)
-
-  const result = await telegramAPI('editMessageText', {
-    chat_id: chatId,
-    message_id: messageId,
-    text: safeText,
-    parse_mode: options?.parse_mode || 'Markdown',
-    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-  })
-
-  if (!result?.ok && result?.description?.includes('parse')) {
-    // If Markdown fails, try as plain text
-    const plainResult = await telegramAPI('editMessageText', {
-      chat_id: chatId,
-      message_id: messageId,
-      text: safeText.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
-      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
-    })
-    return plainResult?.ok || false
-  }
-
-  return result?.ok || false
-}
-
-// ======== FORMATTING HELPERS ========
+// ============================================================
+// FORMATTING HELPERS
+// ============================================================
 function formatPrice(price: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(price)
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(price)
 }
 
 function formatDate(dateStr: string | Date): string {
   const date = typeof dateStr === 'string' ? new Date(dateStr) : dateStr
-  return date.toLocaleString('id-ID', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function getStatusEmoji(status: string): string {
@@ -277,13 +81,37 @@ function getStatusLabel(status: string): string {
   }
 }
 
-// ======== ORDER HELPERS ========
+// ============================================================
+// DATABASE HELPERS
+// ============================================================
+async function getTelegramSettings(forceRefresh = false): Promise<TelegramSettings | null> {
+  const now = Date.now()
+  if (!forceRefresh && settings && now - settingsLastFetched < SETTINGS_CACHE_MS) return settings
+
+  try {
+    const result = await db.setting.findMany({ where: { key: { in: ['telegramBotToken', 'telegramChatId'] } } })
+    const obj: Record<string, string> = {}
+    for (const s of result) obj[s.key] = s.value
+    if (obj.telegramBotToken && obj.telegramChatId) {
+      settings = { botToken: obj.telegramBotToken, chatId: obj.telegramChatId }
+      settingsLastFetched = now
+      return settings
+    }
+  } catch (error) {
+    console.error('[DB] Failed to fetch Telegram settings:', error)
+  }
+  return null
+}
+
+function invalidateSettingsCache(): void {
+  settings = null
+  settingsLastFetched = 0
+}
+
 async function getOrderWithDetails(orderId: string) {
   const order = await db.order.findUnique({
     where: { id: orderId },
-    include: {
-      user: { select: { id: true, username: true } },
-    },
+    include: { user: { select: { id: true, username: true } } },
   })
   if (!order) return null
 
@@ -291,12 +119,10 @@ async function getOrderWithDetails(orderId: string) {
     where: { id: order.productId },
     select: { id: true, name: true, imageUrl: true, type: true, downloadUrl: true, categoryId: true },
   })
-
   const variant = await db.variant.findUnique({
     where: { id: order.variantId },
     select: { id: true, name: true, duration: true, price: true },
   })
-
   const category = product?.categoryId
     ? await db.category.findUnique({ where: { id: product.categoryId }, select: { name: true } })
     : null
@@ -304,139 +130,245 @@ async function getOrderWithDetails(orderId: string) {
   return { order, product, variant, category }
 }
 
-function buildOrderDetailMessage(data: {
-  order: any
-  product: any
-  variant: any
-  category: any
-}): string {
+// ============================================================
+// TELEGRAM API
+// ============================================================
+async function telegramAPI(method: string, body?: Record<string, unknown>): Promise<any> {
+  const s = await getTelegramSettings()
+  if (!s) return null
+
+  const url = `${TELEGRAM_API_BASE}${s.botToken}/${method}`
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    })
+    clearTimeout(timeout)
+    const data = await res.json()
+    if (!data.ok) console.error(`[TG API] ${method} error:`, data.description || data)
+    return data
+  } catch (error: any) {
+    if (error.name === 'AbortError') console.error(`[TG API] ${method} timed out`)
+    else console.error(`[TG API] ${method} failed:`, error.message || error)
+    return null
+  }
+}
+
+async function sendMessage(
+  chatId: string | number,
+  text: string,
+  options?: { parse_mode?: string; reply_markup?: InlineKeyboardMarkup; disable_web_page_preview?: boolean }
+): Promise<boolean> {
+  const safeText = safeTruncate(text)
+  const result = await telegramAPI('sendMessage', {
+    chat_id: chatId,
+    text: safeText,
+    parse_mode: options?.parse_mode || 'Markdown',
+    disable_web_page_preview: options?.disable_web_page_preview ?? true,
+    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+  })
+  if (!result?.ok && result?.description?.includes('parse')) {
+    console.log('[TG] Markdown parse failed, sending as plain text')
+    const plainResult = await telegramAPI('sendMessage', {
+      chat_id: chatId,
+      text: safeText.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
+      disable_web_page_preview: true,
+      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+    })
+    return plainResult?.ok || false
+  }
+  return result?.ok || false
+}
+
+async function sendPhoto(
+  chatId: string | number,
+  photoUrl: string,
+  caption?: string,
+  options?: { reply_markup?: InlineKeyboardMarkup }
+): Promise<boolean> {
+  const safeCaption = caption ? safeTruncate(caption, 1024) : ''
+  const result = await telegramAPI('sendPhoto', {
+    chat_id: chatId,
+    photo: photoUrl,
+    caption: safeCaption,
+    parse_mode: 'Markdown',
+    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+  })
+  if (!result?.ok && result?.description?.includes('parse')) {
+    const plainResult = await telegramAPI('sendPhoto', {
+      chat_id: chatId,
+      photo: photoUrl,
+      caption: safeCaption.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
+      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+    })
+    return plainResult?.ok || false
+  }
+  return result?.ok || false
+}
+
+async function answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {
+  await telegramAPI('answerCallbackQuery', { callback_query_id: callbackQueryId, text: text || '' })
+}
+
+async function editMessageText(
+  chatId: string | number,
+  messageId: number,
+  text: string,
+  options?: { parse_mode?: string; reply_markup?: InlineKeyboardMarkup }
+): Promise<boolean> {
+  const safeText = safeTruncate(text)
+  const result = await telegramAPI('editMessageText', {
+    chat_id: chatId,
+    message_id: messageId,
+    text: safeText,
+    parse_mode: options?.parse_mode || 'Markdown',
+    ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+  })
+  if (!result?.ok && result?.description?.includes('parse')) {
+    const plainResult = await telegramAPI('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text: safeText.replace(/[*_`\[\]()~>#+\-=|{}.!\\]/g, ''),
+      ...(options?.reply_markup ? { reply_markup: options.reply_markup } : {}),
+    })
+    return plainResult?.ok || false
+  }
+  return result?.ok || false
+}
+
+// ============================================================
+// MESSAGE BUILDERS
+// ============================================================
+function buildOrderDetailMessage(data: { order: any; product: any; variant: any; category: any }): string {
   const { order, product, variant, category } = data
   const statusEmoji = getStatusEmoji(order.status)
   const statusLabel = getStatusLabel(order.status)
   const productType = product?.type === 'premium' ? '📱 Aplikasi Premium' : '💻 Produk Digital'
 
-  // Escape user-provided fields to prevent Markdown errors
-  const safeName = escapeMd(order.customerName || '-')
-  const safeUsername = escapeMd(order.user?.username || '-')
-  const safePhone = escapeMd(order.customerPhone || '-')
-  const safeProductName = escapeMd(product?.name || '-')
-  const safeCategoryName = escapeMd(category?.name || '-')
-  const safeVariantName = escapeMd(variant?.name || '-')
-  const safePaymentMethod = escapeMd(order.paymentMethod || '-')
-  const safeTrxCode = escapeMd(order.transactionCode || '-')
-
   let msg = `
 ${statusEmoji} *DETAIL TRANSAKSI* ${statusEmoji}
 
-📋 *Kode:* \`${safeTrxCode}\`
+📋 *Kode:* \`${escapeMd(order.transactionCode)}\`
 📊 *Status:* ${statusEmoji} ${statusLabel}
 
 👤 *Customer:*
-   Nama: ${safeName}
-   Username: ${safeUsername}
-   WhatsApp: ${safePhone}
+   Nama: ${escapeMd(order.customerName || '-')}
+   Username: ${escapeMd(order.user?.username || '-')}
+   WhatsApp: ${escapeMd(order.customerPhone || '-')}
 
 📦 *Produk:*
-   Nama: ${safeProductName}
-   Kategori: ${safeCategoryName}
+   Nama: ${escapeMd(product?.name || '-')}
+   Kategori: ${escapeMd(category?.name || '-')}
    Tipe: ${productType}
-   Varian: ${safeVariantName}
+   Varian: ${escapeMd(variant?.name || '-')}
 
 💳 *Pembayaran:*
-   Metode: ${safePaymentMethod}
+   Metode: ${escapeMd(order.paymentMethod || '-')}
    Total: ${variant ? formatPrice(variant.price) : '-'}
 `.trim()
 
   if (order.status === 'success' && order.accountEmail) {
-    const safeEmail = escapeMd(order.accountEmail)
-    const safePassword = escapeMd(order.accountPassword || '-')
     msg += `\n\n🔑 *Akun Dikirim:*
-   Email: \`${safeEmail}\`
-   Password: \`${safePassword}\``
-    if (order.accountInfo) {
-      msg += `\n   Info: ${escapeMd(order.accountInfo)}`
-    }
+   Email: \`${escapeMd(order.accountEmail)}\`
+   Password: \`${escapeMd(order.accountPassword || '-')}\``
+    if (order.accountInfo) msg += `\n   Info: ${escapeMd(order.accountInfo)}`
   }
-
   if (order.status === 'success' && order.downloadLink) {
     msg += `\n\n📥 *Download:* ${escapeMd(order.downloadLink)}`
   }
-
   msg += `\n\n🕐 *Waktu:* ${formatDate(order.createdAt)}`
-
   return msg
 }
 
-function buildPendingOrderMessage(data: {
-  order: any
-  product: any
-  variant: any
-  category: any
-}): string {
+function buildPendingOrderMessage(data: { order: any; product: any; variant: any; category: any }): string {
   const { order, product, variant, category } = data
-
-  const safeName = escapeMd(order.customerName || '-')
-  const safeUsername = escapeMd(order.user?.username || '-')
-  const safePhone = escapeMd(order.customerPhone || '-')
-  const safeProductName = escapeMd(product?.name || '-')
-  const safeCategoryName = escapeMd(category?.name || '-')
-  const safeVariantName = escapeMd(variant?.name || '-')
-  const safePaymentMethod = escapeMd(order.paymentMethod || '-')
-  const safeTrxCode = escapeMd(order.transactionCode || '-')
-
   return `
 🟡 *TRANSAKSI BARU - MENUNGGU ACC* 🟡
 
-📋 *Kode:* \`${safeTrxCode}\`
+📋 *Kode:* \`${escapeMd(order.transactionCode || '-')}\`
 
 👤 *Customer:*
-   Nama: ${safeName}
-   Username: ${safeUsername}
-   WhatsApp: ${safePhone}
+   Nama: ${escapeMd(order.customerName || '-')}
+   Username: ${escapeMd(order.user?.username || '-')}
+   WhatsApp: ${escapeMd(order.customerPhone || '-')}
 
 📦 *Produk:*
-   Nama: ${safeProductName}
-   Kategori: ${safeCategoryName}
-   Varian: ${safeVariantName}
+   Nama: ${escapeMd(product?.name || '-')}
+   Kategori: ${escapeMd(category?.name || '-')}
+   Varian: ${escapeMd(variant?.name || '-')}
 
 💳 *Pembayaran:*
-   Metode: ${safePaymentMethod}
+   Metode: ${escapeMd(order.paymentMethod || '-')}
    Total: ${variant ? formatPrice(variant.price) : '-'}
 
 🕐 *Waktu:* ${formatDate(order.createdAt)}
 `.trim()
 }
 
-// ======== MAIN MENU KEYBOARD ========
+// ============================================================
+// KEYBOARD BUILDERS
+// ============================================================
 function buildMainMenuKeyboard(): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
       [
-        { text: '🔍 Cek Transaksi', callback_data: 'cmd:cek_transaksi_prompt' },
-        { text: '👥 Cek User', callback_data: 'cmd:users' },
+        { text: '🟡 Pending', callback_data: 'cmd:transaksi_pending' },
+        { text: '🟢 Sukses', callback_data: 'cmd:transaksi_sukses' },
       ],
       [
-        { text: '🟡 Transaksi Pending', callback_data: 'cmd:transaksi_pending' },
-        { text: '🟢 Transaksi Sukses', callback_data: 'cmd:transaksi_sukses' },
+        { text: '🔍 Cek Transaksi', callback_data: 'cmd:cek_transaksi_prompt' },
+        { text: '📦 Semua Transaksi', callback_data: 'cmd:transaksi' },
       ],
       [
         { text: '📊 Dashboard', callback_data: 'cmd:dashboard' },
+        { text: '💰 Revenue', callback_data: 'cmd:revenue' },
+      ],
+      [
+        { text: '👥 Users', callback_data: 'cmd:users' },
         { text: '📦 Produk', callback_data: 'cmd:produk' },
       ],
       [
-        { text: '📦 Semua Transaksi', callback_data: 'cmd:transaksi' },
+        { text: '📊 Stok Akun', callback_data: 'cmd:stok' },
         { text: '❓ Help', callback_data: 'cmd:help' },
       ],
     ],
   }
 }
 
-// ======== COMMAND HANDLERS ========
+function buildApproveKeyboard(orderId: string): InlineKeyboardMarkup {
+  return {
+    inline_keyboard: [
+      [
+        { text: '✅ APPROVE', callback_data: `approve:${orderId}` },
+        { text: '❌ REJECT', callback_data: `reject:${orderId}` },
+      ],
+      [
+        { text: '📋 Detail', callback_data: `detail:${orderId}` },
+      ],
+    ],
+  }
+}
+
+function buildBackKeyboard(...buttons: string[]): InlineKeyboardMarkup {
+  const rows: InlineKeyboardButton[][] = []
+  for (const btn of buttons) {
+    rows.push([{ text: btn, callback_data: `cmd:${btn.includes('Menu') ? 'start' : btn.toLowerCase().replace(/\s+/g, '_')}` }])
+  }
+  rows.push([{ text: '🏠 Menu', callback_data: 'cmd:start' }])
+  return { inline_keyboard: rows }
+}
+
+// ============================================================
+// COMMAND HANDLERS
+// ============================================================
 async function handleCommand(chatId: number, text: string, fromUser: any): Promise<void> {
-  // Verify this is the admin chat
   const s = await getTelegramSettings()
   if (!s) {
-    await sendMessage(chatId, '⛔ Bot belum dikonfigurasi. Silakan atur Bot Token dan Chat ID di admin panel.')
+    await sendMessage(chatId, '⛔ Bot belum dikonfigurasi. Atur Bot Token dan Chat ID di admin panel website.')
     return
   }
   if (String(chatId) !== String(s.chatId)) {
@@ -445,113 +377,103 @@ async function handleCommand(chatId: number, text: string, fromUser: any): Promi
   }
 
   const parts = text.trim().split(/\s+/)
-  const command = parts[0].toLowerCase().replace(/@.*$/, '') // Remove @botname suffix
+  const command = parts[0].toLowerCase().replace(/@.*$/, '')
   const args = parts.slice(1)
 
   lastActivityTime = new Date()
-  console.log(`[BOT] Executing command: ${command} from user ${fromUser?.username || fromUser?.id}`)
+  totalMessagesProcessed++
+  console.log(`[BOT] Command: ${command} from ${fromUser?.username || fromUser?.id}`)
+
+  // Check if there's a pending input for this chat
+  const pending = pendingTransactionInput.get(chatId)
+  if (pending) {
+    pendingTransactionInput.delete(chatId)
+    if (pending.type === 'cek_transaksi') {
+      await handleCekTransaksi(chatId, text.trim())
+      return
+    } else if (pending.type === 'user_detail') {
+      await handleUserDetail(chatId, text.trim())
+      return
+    }
+  }
 
   try {
     switch (command) {
-      case '/start':
-        await handleStart(chatId, fromUser)
-        break
-      case '/help':
-        await handleHelp(chatId)
-        break
-      case '/transaksi':
-        await handleTransaksi(chatId)
-        break
-      case '/transaksi_pending':
-        await handleTransaksiByStatus(chatId, 'pending')
-        break
-      case '/transaksi_sukses':
-        await handleTransaksiByStatus(chatId, 'success')
-        break
-      case '/cek_transaksi':
-        await handleCekTransaksi(chatId, args[0])
-        break
-      case '/users':
-        await handleUsers(chatId)
-        break
-      case '/user_detail':
-        await handleUserDetail(chatId, args[0])
-        break
-      case '/dashboard':
-        await handleDashboard(chatId)
-        break
-      case '/produk':
-        await handleProduk(chatId)
-        break
+      case '/start': await handleStart(chatId, fromUser); break
+      case '/help': await handleHelp(chatId); break
+      case '/transaksi': await handleTransaksi(chatId); break
+      case '/transaksi_pending': await handleTransaksiByStatus(chatId, 'pending'); break
+      case '/transaksi_sukses': await handleTransaksiByStatus(chatId, 'success'); break
+      case '/transaksi_dibatalkan': await handleTransaksiByStatus(chatId, 'cancelled'); break
+      case '/cek_transaksi': await handleCekTransaksi(chatId, args[0]); break
+      case '/users': await handleUsers(chatId); break
+      case '/user': await handleUserDetail(chatId, args[0]); break
+      case '/dashboard': await handleDashboard(chatId); break
+      case '/revenue': await handleRevenue(chatId); break
+      case '/produk': await handleProduk(chatId); break
+      case '/stok': await handleStok(chatId); break
+      case '/stats': await handleDashboard(chatId); break
       default:
-        await sendMessage(chatId, `❓ Command tidak dikenali: *${escapeMd(command)}*\n\nKetik /start untuk melihat menu utama atau /help untuk daftar command.`, { parse_mode: 'Markdown' })
+        await sendMessage(chatId, `❓ Command tidak dikenali: *${escapeMd(command)}*\n\nKetik /start untuk menu utama atau /help untuk daftar command.`)
     }
   } catch (error) {
     console.error(`[BOT] Error handling command ${command}:`, error)
-    await sendMessage(chatId, `❌ Terjadi error saat memproses command. Silakan coba lagi.\n\nError: ${error instanceof Error ? error.message : 'Unknown error'}`).catch(() => {})
+    await sendMessage(chatId, `❌ Error: ${error instanceof Error ? error.message : 'Unknown error'}`).catch(() => {})
   }
 }
 
+// ---- /START ----
 async function handleStart(chatId: number, fromUser?: any): Promise<void> {
   const username = fromUser?.first_name || fromUser?.username || 'Admin'
-
-  const keyboard = buildMainMenuKeyboard()
-
-  await sendMessage(
-    chatId,
-    `🤖 *Digital Store - Admin Bot*
+  await sendMessage(chatId, `🤖 *Digital Store - Admin Bot*
 
 Selamat datang, *${escapeMd(username)}!* 👋
 
-Bot ini adalah pusat kontrol admin untuk mengelola toko digital langsung dari Telegram.
+Bot ini terintegrasi penuh dengan website toko digital. Semua data sinkron real-time.
 
 ⚡ *Fitur Utama:*
-• ✅ ACC/Reject transaksi langsung
-• 🔍 Cek detail transaksi
-• 👥 Lihat daftar user
-• 📊 Dashboard statistik
+• ✅ Approve/Reject transaksi langsung
+• 🔍 Cek detail transaksi by kode
+• 👥 Lihat daftar & detail user
+• 📊 Dashboard statistik + Revenue
+• 📦 Cek stok akun premium
+• 💰 Laporan pendapatan
 
-👇 Gunakan tombol di bawah untuk memulai:`,
-    { reply_markup: keyboard }
-  )
+🔗 *Sync:* Bot ↔ Website (Real-time)
+
+👇 Gunakan tombol di bawah:`, { reply_markup: buildMainMenuKeyboard() })
 }
 
+// ---- /HELP ----
 async function handleHelp(chatId: number): Promise<void> {
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🏠 Menu Utama', callback_data: 'cmd:start' },
-      ],
-    ],
-  }
-
-  await sendMessage(
-    chatId,
-    `📖 *DAFTAR COMMAND*
+  await sendMessage(chatId, `📖 *DAFTAR COMMAND*
 
 📦 *Transaksi:*
-/transaksi - Lihat transaksi terbaru
-/transaksi\\_pending - Lihat transaksi pending
-/transaksi\\_sukses - Lihat transaksi sukses
+/transaksi - Semua transaksi terbaru
+/transaksi\\_pending - Transaksi pending
+/transaksi\\_sukses - Transaksi sukses
+/transaksi\\_dibatalkan - Transaksi dibatalkan
 /cek\\_transaksi <kode> - Cek detail transaksi
 
 👥 *User:*
-/users - Lihat daftar user
-/user\\_detail <username> - Detail user
+/users - Daftar user terdaftar
+/user <username> - Detail user
 
-📊 *Lainnya:*
-/dashboard - Statistik dashboard
+📊 *Statistik:*
+/dashboard - Dashboard statistik
+/revenue - Laporan pendapatan
+/stok - Cek stok akun premium
 /produk - Daftar produk
-/help - Bantuan
 
 💡 *Tips:*
-• Gunakan tombol inline untuk navigasi cepat
-• Klik ✅ Approve atau ❌ Reject pada notifikasi transaksi
-• Command bisa juga diakses via tombol di /start`,
-    { parse_mode: 'Markdown', reply_markup: keyboard }
-  )
+• Tekan tombol ✅ Approve / ❌ Reject langsung dari notifikasi
+• Ketik kode transaksi setelah tombol 🔍 Cek Transaksi
+• Semua data real-time sinkron dengan website`, {
+    reply_markup: { inline_keyboard: [[{ text: '🏠 Menu Utama', callback_data: 'cmd:start' }]] }
+  })
 }
 
+// ---- /TRANSAKSI (ALL) ----
 async function handleTransaksi(chatId: number): Promise<void> {
   const orders = await db.order.findMany({
     orderBy: { createdAt: 'desc' },
@@ -560,55 +482,39 @@ async function handleTransaksi(chatId: number): Promise<void> {
   })
 
   if (orders.length === 0) {
-    await sendMessage(chatId, '📦 Belum ada transaksi.')
+    await sendMessage(chatId, '📦 Belum ada transaksi.', { reply_markup: buildBackKeyboard('📦 Semua') })
     return
   }
 
-  // Enrich with product/variant info
-  const enriched = await Promise.all(
-    orders.map(async (order) => {
-      const product = await db.product.findUnique({
-        where: { id: order.productId },
-        select: { name: true, type: true },
-      })
-      const variant = await db.variant.findUnique({
-        where: { id: order.variantId },
-        select: { name: true, price: true },
-      })
-      return { ...order, product, variant }
-    })
-  )
+  const enriched = await Promise.all(orders.map(async (order) => {
+    const product = await db.product.findUnique({ where: { id: order.productId }, select: { name: true, type: true } })
+    const variant = await db.variant.findUnique({ where: { id: order.variantId }, select: { name: true, price: true } })
+    return { ...order, product, variant }
+  }))
 
   let msg = '📦 *TRANSAKSI TERBARU*\n\n'
   for (const order of enriched) {
     const emoji = getStatusEmoji(order.status)
     const label = getStatusLabel(order.status)
-    const safeTrx = escapeMd(order.transactionCode)
-    const safeName = escapeMd(order.customerName || '-')
-    const safeProductName = escapeMd(order.product?.name || '-')
-    msg += `${emoji} \`${safeTrx}\`\n`
-    msg += `   ${safeProductName} • ${order.variant ? formatPrice(order.variant.price) : '-'}\n`
-    msg += `   ${safeName} • ${emoji} ${label}\n`
+    msg += `${emoji} \`${escapeMd(order.transactionCode)}\`\n`
+    msg += `   ${escapeMd(order.product?.name || '-')} • ${order.variant ? formatPrice(order.variant.price) : '-'}\n`
+    msg += `   ${escapeMd(order.customerName || '-')} • ${emoji} ${label}\n`
     msg += `   ${formatDate(order.createdAt)}\n\n`
   }
-
   msg += `_Menampilkan ${orders.length} transaksi terbaru_`
 
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🟡 Pending', callback_data: 'cmd:transaksi_pending' },
-        { text: '🟢 Sukses', callback_data: 'cmd:transaksi_sukses' },
+  await sendMessage(chatId, msg, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🟡 Pending', callback_data: 'cmd:transaksi_pending' }, { text: '🟢 Sukses', callback_data: 'cmd:transaksi_sukses' }],
+        [{ text: '🔴 Dibatalkan', callback_data: 'cmd:transaksi_dibatalkan' }],
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
-      [
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
-      ],
-    ],
-  }
-
-  await sendMessage(chatId, msg, { reply_markup: keyboard })
+    },
+  })
 }
 
+// ---- /TRANSAKSI BY STATUS ----
 async function handleTransaksiByStatus(chatId: number, status: string): Promise<void> {
   const orders = await db.order.findMany({
     where: { status },
@@ -621,19 +527,11 @@ async function handleTransaksiByStatus(chatId: number, status: string): Promise<
   const statusEmoji = getStatusEmoji(status)
 
   if (orders.length === 0) {
-    const keyboard: InlineKeyboardMarkup = {
-      inline_keyboard: [
-        [
-          { text: '🏠 Menu', callback_data: 'cmd:start' },
-          { text: '📦 Semua', callback_data: 'cmd:transaksi' },
-        ],
-      ],
-    }
-    await sendMessage(chatId, `${statusEmoji} Tidak ada transaksi dengan status *${statusLabel}*.`, { reply_markup: keyboard })
+    await sendMessage(chatId, `${statusEmoji} Tidak ada transaksi *${statusLabel}*.`, { reply_markup: buildBackKeyboard('📦 Semua') })
     return
   }
 
-  // For pending orders, show each with inline action buttons
+  // For pending/processing orders, show each with approve/reject buttons
   for (const order of orders) {
     const details = await getOrderWithDetails(order.id)
     if (!details) continue
@@ -641,30 +539,10 @@ async function handleTransaksiByStatus(chatId: number, status: string): Promise<
     const msg = buildPendingOrderMessage(details)
     let keyboard: InlineKeyboardMarkup | undefined
 
-    if (status === 'pending') {
-      keyboard = {
-        inline_keyboard: [
-          [
-            { text: '✅ Approve', callback_data: `approve:${order.id}` },
-            { text: '❌ Reject', callback_data: `reject:${order.id}` },
-          ],
-          [
-            { text: '📋 Detail', callback_data: `detail:${order.id}` },
-          ],
-        ],
-      }
-    } else if (status === 'processing') {
-      keyboard = {
-        inline_keyboard: [
-          [
-            { text: '✅ ACC / Sukses', callback_data: `approve:${order.id}` },
-            { text: '❌ Reject', callback_data: `reject:${order.id}` },
-          ],
-        ],
-      }
+    if (status === 'pending' || status === 'processing') {
+      keyboard = buildApproveKeyboard(order.id)
     }
 
-    // Send with product image if available
     if (details.product?.imageUrl) {
       await sendPhoto(chatId, details.product.imageUrl, msg, { reply_markup: keyboard })
     } else {
@@ -672,22 +550,22 @@ async function handleTransaksiByStatus(chatId: number, status: string): Promise<
     }
   }
 
-  // Send summary with navigation
-  const summaryKeyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
-        { text: '📦 Semua', callback_data: 'cmd:transaksi' },
+  await sendMessage(chatId, `${statusEmoji} Menampilkan ${orders.length} transaksi *${statusLabel}*.`, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }, { text: '📦 Semua', callback_data: 'cmd:transaksi' }],
       ],
-    ],
-  }
-
-  await sendMessage(chatId, `${statusEmoji} Menampilkan ${orders.length} transaksi *${statusLabel}*.`, { reply_markup: summaryKeyboard })
+    },
+  })
 }
 
+// ---- /CEK_TRANSAKSI ----
 async function handleCekTransaksi(chatId: number, code?: string): Promise<void> {
   if (!code) {
-    await sendMessage(chatId, '❌ Format: `/cek_transaksi TRX-XXXXXXXX`\n\nContoh: `/cek_transaksi TRX-1A2B3C4D`')
+    pendingTransactionInput.set(chatId, { type: 'cek_transaksi', chatId })
+    await sendMessage(chatId, '🔍 *CEK TRANSAKSI*\n\nSilakan kirim kode transaksi.\n\nFormat: `TRX-XXXXXXXX`\n\nContoh: `TRX-1A2B3C4D`', {
+      reply_markup: { inline_keyboard: [[{ text: '❌ Batal', callback_data: 'cmd:start' }]] }
+    })
     return
   }
 
@@ -697,7 +575,9 @@ async function handleCekTransaksi(chatId: number, code?: string): Promise<void> 
   })
 
   if (!order) {
-    await sendMessage(chatId, `❌ Transaksi dengan kode \`${escapeMd(code)}\` tidak ditemukan.`)
+    await sendMessage(chatId, `❌ Transaksi dengan kode \`${escapeMd(code)}\` tidak ditemukan.`, {
+      reply_markup: { inline_keyboard: [[{ text: '🔍 Coba Lagi', callback_data: 'cmd:cek_transaksi_prompt' }], [{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
+    })
     return
   }
 
@@ -705,28 +585,16 @@ async function handleCekTransaksi(chatId: number, code?: string): Promise<void> 
   if (!details) return
 
   const msg = buildOrderDetailMessage(details)
-
   let keyboard: InlineKeyboardMarkup | undefined
   if (order.status === 'pending' || order.status === 'processing') {
     keyboard = {
       inline_keyboard: [
-        [
-          { text: '✅ Approve', callback_data: `approve:${order.id}` },
-          { text: '❌ Reject', callback_data: `reject:${order.id}` },
-        ],
-        [
-          { text: '🏠 Menu', callback_data: 'cmd:start' },
-        ],
+        [{ text: '✅ Approve', callback_data: `approve:${order.id}` }, { text: '❌ Reject', callback_data: `reject:${order.id}` }],
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
     }
   } else {
-    keyboard = {
-      inline_keyboard: [
-        [
-          { text: '🏠 Menu', callback_data: 'cmd:start' },
-        ],
-      ],
-    }
+    keyboard = { inline_keyboard: [[{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
   }
 
   if (details.product?.imageUrl) {
@@ -736,26 +604,22 @@ async function handleCekTransaksi(chatId: number, code?: string): Promise<void> 
   }
 }
 
+// ---- /USERS ----
 async function handleUsers(chatId: number): Promise<void> {
-  const users = await db.user.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-  })
+  const users = await db.user.findMany({ orderBy: { createdAt: 'desc' }, take: 20 })
 
   if (users.length === 0) {
-    await sendMessage(chatId, '👥 Belum ada user terdaftar.')
+    await sendMessage(chatId, '👥 Belum ada user terdaftar.', { reply_markup: buildBackKeyboard() })
     return
   }
 
   let msg = '👥 *DAFTAR USER*\n\n'
   for (const user of users) {
-    const orderCount = await db.order.count({
-      where: { userId: user.id },
-    })
+    const orderCount = await db.order.count({ where: { userId: user.id } })
+    const successCount = await db.order.count({ where: { userId: user.id, status: 'success' } })
     msg += `👤 \`${escapeMd(user.username)}\`\n`
-    msg += `   📦 ${orderCount} transaksi • Daftar: ${formatDate(user.createdAt)}\n\n`
+    msg += `   📦 ${orderCount} transaksi (${successCount} sukses) • ${formatDate(user.createdAt)}\n\n`
   }
-
   msg += `_Menampilkan ${users.length} user terbaru_`
 
   const buttons: InlineKeyboardButton[][] = []
@@ -764,31 +628,28 @@ async function handleUsers(chatId: number): Promise<void> {
   }
   buttons.push([{ text: '🏠 Menu', callback_data: 'cmd:start' }])
 
-  const keyboard: InlineKeyboardMarkup = { inline_keyboard: buttons }
-
-  await sendMessage(chatId, msg, { reply_markup: keyboard })
+  await sendMessage(chatId, msg, { reply_markup: { inline_keyboard: buttons } })
 }
 
+// ---- /USER <username> ----
 async function handleUserDetail(chatId: number, username?: string): Promise<void> {
   if (!username) {
-    await sendMessage(chatId, '❌ Format: `/user_detail <username>`\n\nContoh: `/user_detail john123`')
+    pendingTransactionInput.set(chatId, { type: 'user_detail', chatId })
+    await sendMessage(chatId, '👤 *CEK USER*\n\nSilakan kirim username yang ingin dicek.', {
+      reply_markup: { inline_keyboard: [[{ text: '❌ Batal', callback_data: 'cmd:start' }]] }
+    })
     return
   }
 
-  const user = await db.user.findUnique({
-    where: { username },
-  })
-
+  const user = await db.user.findUnique({ where: { username } })
   if (!user) {
-    await sendMessage(chatId, `❌ User \`${escapeMd(username)}\` tidak ditemukan.`)
+    await sendMessage(chatId, `❌ User \`${escapeMd(username)}\` tidak ditemukan.`, {
+      reply_markup: { inline_keyboard: [[{ text: '👥 Users', callback_data: 'cmd:users' }], [{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
+    })
     return
   }
 
-  const orders = await db.order.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: 'desc' },
-    take: 10,
-  })
+  const orders = await db.order.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 10 })
 
   let totalSpent = 0
   let msg = `
@@ -802,47 +663,31 @@ async function handleUserDetail(chatId: number, username?: string): Promise<void
   if (orders.length > 0) {
     msg += '\n\n📋 *Transaksi Terbaru:*\n'
     for (const order of orders.slice(0, 5)) {
-      const product = await db.product.findUnique({
-        where: { id: order.productId },
-        select: { name: true },
-      })
-      const variant = await db.variant.findUnique({
-        where: { id: order.variantId },
-        select: { price: true },
-      })
+      const product = await db.product.findUnique({ where: { id: order.productId }, select: { name: true } })
+      const variant = await db.variant.findUnique({ where: { id: order.variantId }, select: { price: true } })
       const emoji = getStatusEmoji(order.status)
       msg += `\n${emoji} \`${escapeMd(order.transactionCode)}\``
       msg += `\n   ${escapeMd(product?.name || '-')} • ${variant ? formatPrice(variant.price) : '-'} • ${getStatusLabel(order.status)}`
-      if (order.status === 'success' && variant) {
-        totalSpent += variant.price
-      }
+      if (order.status === 'success' && variant) totalSpent += variant.price
     }
-    if (totalSpent > 0) {
-      msg += `\n\n💰 *Total Belanja Sukses:* ${formatPrice(totalSpent)}`
-    }
+    if (totalSpent > 0) msg += `\n\n💰 *Total Belanja Sukses:* ${formatPrice(totalSpent)}`
   }
 
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
-        { text: '👥 Users', callback_data: 'cmd:users' },
+  await sendMessage(chatId, msg, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }, { text: '👥 Users', callback_data: 'cmd:users' }],
       ],
-    ],
-  }
-
-  await sendMessage(chatId, msg, { reply_markup: keyboard })
+    },
+  })
 }
 
+// ---- /DASHBOARD ----
 async function handleDashboard(chatId: number): Promise<void> {
   const [
-    totalProducts,
-    totalOrders,
-    totalUsers,
-    pendingOrders,
-    processingOrders,
-    successOrders,
-    cancelledOrders,
+    totalProducts, totalOrders, totalUsers,
+    pendingOrders, processingOrders, successOrders, cancelledOrders,
+    totalAccounts, usedAccounts,
   ] = await Promise.all([
     db.product.count(),
     db.order.count(),
@@ -851,14 +696,18 @@ async function handleDashboard(chatId: number): Promise<void> {
     db.order.count({ where: { status: 'processing' } }),
     db.order.count({ where: { status: 'success' } }),
     db.order.count({ where: { status: 'cancelled' } }),
+    db.accountStock.count(),
+    db.accountStock.count({ where: { isUsed: true } }),
   ])
 
-  const msg = `
-📊 *DASHBOARD STATISTIK*
+  const availableAccounts = totalAccounts - usedAccounts
+
+  await sendMessage(chatId, `📊 *DASHBOARD STATISTIK*
 
 📦 *Produk:* ${totalProducts}
 👥 *Users:* ${totalUsers}
 🛒 *Total Pesanan:* ${totalOrders}
+🔑 *Stok Akun:* ${availableAccounts} tersisa / ${totalAccounts} total
 
 📋 *Status Pesanan:*
 🟡 Pending: ${pendingOrders}
@@ -866,24 +715,76 @@ async function handleDashboard(chatId: number): Promise<void> {
 🟢 Sukses: ${successOrders}
 🔴 Dibatalkan: ${cancelledOrders}
 
-_Updated: ${formatDate(new Date())}_
-`.trim()
-
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🟡 Pending', callback_data: 'cmd:transaksi_pending' },
-        { text: '📦 Semua', callback_data: 'cmd:transaksi' },
+_Updated: ${formatDate(new Date())}_`, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '💰 Revenue', callback_data: 'cmd:revenue' }, { text: '📦 Stok', callback_data: 'cmd:stok' }],
+        [{ text: '🟡 Pending', callback_data: 'cmd:transaksi_pending' }, { text: '📦 Semua', callback_data: 'cmd:transaksi' }],
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
-      [
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
-      ],
-    ],
-  }
-
-  await sendMessage(chatId, msg, { reply_markup: keyboard })
+    },
+  })
 }
 
+// ---- /REVENUE ----
+async function handleRevenue(chatId: number): Promise<void> {
+  // Get all successful orders
+  const successOrders = await db.order.findMany({
+    where: { status: 'success' },
+    include: { user: { select: { username: true } } },
+  })
+
+  let totalRevenue = 0
+  const productRevenue: Record<string, { name: string; revenue: number; count: number }> = {}
+
+  for (const order of successOrders) {
+    const variant = await db.variant.findUnique({ where: { id: order.variantId }, select: { price: true } })
+    const product = await db.product.findUnique({ where: { id: order.productId }, select: { name: true } })
+
+    if (variant) {
+      totalRevenue += variant.price
+      const pName = product?.name || 'Unknown'
+      if (!productRevenue[order.productId]) {
+        productRevenue[order.productId] = { name: pName, revenue: 0, count: 0 }
+      }
+      productRevenue[order.productId].revenue += variant.price
+      productRevenue[order.productId].count++
+    }
+  }
+
+  // Sort by revenue
+  const sortedProducts = Object.values(productRevenue).sort((a, b) => b.revenue - a.revenue)
+
+  let msg = `💰 *LAPORAN PENDAPATAN*
+
+💵 *Total Revenue:* ${formatPrice(totalRevenue)}
+🟢 *Transaksi Sukses:* ${successOrders.length}
+
+📊 *Per Produk:*
+`
+
+  if (sortedProducts.length === 0) {
+    msg += '\n_Belum ada pendapatan_'
+  } else {
+    for (const p of sortedProducts.slice(0, 10)) {
+      msg += `\n📦 ${escapeMd(p.name)}`
+      msg += `\n   ${formatPrice(p.revenue)} (${p.count}x)\n`
+    }
+  }
+
+  msg += `\n_Updated: ${formatDate(new Date())}_`
+
+  await sendMessage(chatId, msg, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '📊 Dashboard', callback_data: 'cmd:dashboard' }],
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }],
+      ],
+    },
+  })
+}
+
+// ---- /PRODUK ----
 async function handleProduk(chatId: number): Promise<void> {
   const products = await db.product.findMany({
     orderBy: { createdAt: 'desc' },
@@ -892,48 +793,68 @@ async function handleProduk(chatId: number): Promise<void> {
   })
 
   if (products.length === 0) {
-    await sendMessage(chatId, '📦 Belum ada produk.')
+    await sendMessage(chatId, '📦 Belum ada produk.', { reply_markup: buildBackKeyboard() })
     return
   }
 
   let msg = '📦 *DAFTAR PRODUK*\n\n'
   for (const product of products) {
     const variantCount = await db.variant.count({ where: { productId: product.id } })
+    const stockCount = await db.accountStock.count({ where: { productId: product.id, isUsed: false } })
     const typeEmoji = product.type === 'premium' ? '📱' : '💻'
     msg += `${typeEmoji} *${escapeMd(product.name)}*\n`
-    msg += `   Kategori: ${escapeMd(product.category?.name || '-')} • ${variantCount} varian • ${product.type}\n\n`
+    msg += `   Kategori: ${escapeMd(product.category?.name || '-')} • ${variantCount} varian`
+    if (product.type === 'premium') msg += ` • 🔑 ${stockCount} stok`
+    msg += '\n\n'
   }
-
   msg += `_Menampilkan ${products.length} produk_`
 
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
-      ],
-    ],
+  await sendMessage(chatId, msg, {
+    reply_markup: { inline_keyboard: [[{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
+  })
+}
+
+// ---- /STOK (Account Stock) ----
+async function handleStok(chatId: number): Promise<void> {
+  const products = await db.product.findMany({
+    where: { type: 'premium' },
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true },
+  })
+
+  if (products.length === 0) {
+    await sendMessage(chatId, '📦 Tidak ada produk premium.', { reply_markup: buildBackKeyboard() })
+    return
   }
 
-  await sendMessage(chatId, msg, { reply_markup: keyboard })
+  let msg = '🔑 *STOK AKUN PREMIUM*\n\n'
+  for (const product of products) {
+    const available = await db.accountStock.count({ where: { productId: product.id, isUsed: false } })
+    const used = await db.accountStock.count({ where: { productId: product.id, isUsed: true } })
+    const total = available + used
+    const status = available > 0 ? '✅' : '❌'
+    msg += `${status} *${escapeMd(product.name)}*\n`
+    msg += `   Tersedia: ${available} / ${total} • Terpakai: ${used}\n\n`
+  }
+
+  msg += `_Updated: ${formatDate(new Date())}_`
+
+  await sendMessage(chatId, msg, {
+    reply_markup: { inline_keyboard: [[{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
+  })
 }
 
+// ---- CEK TRANSAKSI PROMPT ----
 async function handleCekTransaksiPrompt(chatId: number): Promise<void> {
-  await sendMessage(
-    chatId,
-    '🔍 *CEK TRANSAKSI*\n\nKirim kode transaksi untuk mengecek status.\n\nFormat: `/cek_transaksi TRX-XXXXXXXX`\n\nContoh: `/cek_transaksi TRX-1A2B3C4D`',
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: '🏠 Menu', callback_data: 'cmd:start' },
-          ],
-        ],
-      },
-    }
-  )
+  pendingTransactionInput.set(chatId, { type: 'cek_transaksi', chatId })
+  await sendMessage(chatId, '🔍 *CEK TRANSAKSI*\n\nSilakan kirim kode transaksi.\n\nFormat: `TRX-XXXXXXXX`\n\nContoh: `TRX-1A2B3C4D`', {
+    reply_markup: { inline_keyboard: [[{ text: '❌ Batal', callback_data: 'cmd:start' }]] }
+  })
 }
 
-// ======== CALLBACK QUERY HANDLER ========
+// ============================================================
+// CALLBACK QUERY HANDLER
+// ============================================================
 async function handleCallbackQuery(callbackQuery: any): Promise<void> {
   const { data, message, from } = callbackQuery
   const chatId = message?.chat?.id
@@ -943,7 +864,6 @@ async function handleCallbackQuery(callbackQuery: any): Promise<void> {
     return
   }
 
-  // Verify admin
   const s = await getTelegramSettings()
   if (!s || String(chatId) !== String(s.chatId)) {
     await answerCallbackQuery(callbackQuery.id, '⛔ Akses ditolak')
@@ -955,28 +875,20 @@ async function handleCallbackQuery(callbackQuery: any): Promise<void> {
   console.log(`[BOT] Callback: ${data} from ${from?.username || from?.id}`)
 
   try {
-    // Handle callback data
-    if (data.startsWith('approve:')) {
-      await handleApprove(callbackQuery)
-    } else if (data.startsWith('reject:')) {
-      await handleReject(callbackQuery)
-    } else if (data.startsWith('detail:')) {
-      await handleDetail(callbackQuery)
-    } else if (data.startsWith('user_detail:')) {
-      await handleUserDetailCallback(callbackQuery)
-    } else if (data.startsWith('cmd:')) {
-      await handleCommandCallback(callbackQuery)
-    } else if (data === 'noop') {
-      await answerCallbackQuery(callbackQuery.id, '✅ Action sudah dilakukan')
-    } else {
-      await answerCallbackQuery(callbackQuery.id, '❓ Unknown action')
-    }
+    if (data.startsWith('approve:')) await handleApprove(callbackQuery)
+    else if (data.startsWith('reject:')) await handleReject(callbackQuery)
+    else if (data.startsWith('detail:')) await handleDetail(callbackQuery)
+    else if (data.startsWith('user_detail:')) await handleUserDetailCallback(callbackQuery)
+    else if (data.startsWith('cmd:')) await handleCommandCallback(callbackQuery)
+    else if (data === 'noop') await answerCallbackQuery(callbackQuery.id, '✅ Action sudah dilakukan')
+    else await answerCallbackQuery(callbackQuery.id, '❓ Unknown action')
   } catch (error) {
     console.error('[BOT] Error handling callback:', error)
     await answerCallbackQuery(callbackQuery.id, '❌ Terjadi error').catch(() => {})
   }
 }
 
+// ---- APPROVE ----
 async function handleApprove(callbackQuery: any): Promise<void> {
   const { data, message } = callbackQuery
   const chatId = message.chat.id
@@ -985,46 +897,25 @@ async function handleApprove(callbackQuery: any): Promise<void> {
 
   await answerCallbackQuery(callbackQuery.id, '⏳ Memproses approve...')
 
-  // Check current status
   const order = await db.order.findUnique({ where: { id: orderId } })
-  if (!order) {
-    await answerCallbackQuery(callbackQuery.id, '❌ Transaksi tidak ditemukan')
-    return
-  }
+  if (!order) { await answerCallbackQuery(callbackQuery.id, '❌ Transaksi tidak ditemukan'); return }
+  if (order.status === 'success') { await answerCallbackQuery(callbackQuery.id, '✅ Sudah di-approve sebelumnya'); return }
+  if (order.status === 'cancelled') { await answerCallbackQuery(callbackQuery.id, '❌ Sudah ditolak, tidak bisa di-approve'); return }
 
-  if (order.status === 'success') {
-    await answerCallbackQuery(callbackQuery.id, '✅ Transaksi sudah di-approve sebelumnya')
-    return
-  }
-
-  if (order.status === 'cancelled') {
-    await answerCallbackQuery(callbackQuery.id, '❌ Transaksi sudah ditolak, tidak bisa di-approve')
-    return
-  }
-
-  // Process the approval
   const product = await db.product.findUnique({ where: { id: order.productId } })
   const updateData: Record<string, unknown> = { status: 'success' }
   let deliveryInfo = ''
 
   if (product) {
     if (product.type === 'premium') {
-      const availableAccount = await db.accountStock.findFirst({
-        where: { productId: product.id, isUsed: false },
-      })
-
+      const availableAccount = await db.accountStock.findFirst({ where: { productId: product.id, isUsed: false } })
       if (availableAccount) {
-        await db.accountStock.update({
-          where: { id: availableAccount.id },
-          data: { isUsed: true, orderId: order.id },
-        })
+        await db.accountStock.update({ where: { id: availableAccount.id }, data: { isUsed: true, orderId: order.id } })
         updateData.accountEmail = availableAccount.email
         updateData.accountPassword = availableAccount.password
         updateData.accountInfo = availableAccount.info
         deliveryInfo = `\n\n🔑 *Akun Dikirim:*\n   Email: \`${escapeMd(availableAccount.email)}\`\n   Password: \`${escapeMd(availableAccount.password)}\``
-        if (availableAccount.info) {
-          deliveryInfo += `\n   Info: ${escapeMd(availableAccount.info)}`
-        }
+        if (availableAccount.info) deliveryInfo += `\n   Info: ${escapeMd(availableAccount.info)}`
       } else {
         deliveryInfo = '\n\n⚠️ _Stok akun habis! Tidak ada akun yang tersedia._'
       }
@@ -1038,23 +929,16 @@ async function handleApprove(callbackQuery: any): Promise<void> {
     }
   }
 
-  // Update order
-  await db.order.update({
-    where: { id: orderId },
-    data: updateData,
-  })
+  await db.order.update({ where: { id: orderId }, data: updateData })
 
-  const variant = await db.variant.findUnique({
-    where: { id: order.variantId },
-    select: { name: true, price: true },
-  })
+  const variant = await db.variant.findUnique({ where: { id: order.variantId }, select: { name: true, price: true } })
 
-  // Edit the original message
   const newMsg = `
 ✅ *TRANSAKSI DI-APPROVE* ✅
 
 📋 *Kode:* \`${escapeMd(order.transactionCode)}\`
 👤 *Customer:* ${escapeMd(order.customerName)}
+📱 *WhatsApp:* ${escapeMd(order.customerPhone)}
 📦 *Produk:* ${escapeMd(product?.name || '-')}
 🏷️ *Varian:* ${escapeMd(variant?.name || '-')}
 💰 *Total:* ${variant ? formatPrice(variant.price) : '-'}
@@ -1064,18 +948,16 @@ async function handleApprove(callbackQuery: any): Promise<void> {
 🕐 *Approved:* ${formatDate(new Date())}
 `.trim()
 
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '✅ Approved', callback_data: 'noop' },
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
+  await editMessageText(chatId, messageId, newMsg, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '✅ Approved', callback_data: 'noop' }, { text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
-    ],
-  }
-
-  await editMessageText(chatId, messageId, newMsg, { reply_markup: keyboard })
+    },
+  })
 }
 
+// ---- REJECT ----
 async function handleReject(callbackQuery: any): Promise<void> {
   const { data, message } = callbackQuery
   const chatId = message.chat.id
@@ -1085,37 +967,24 @@ async function handleReject(callbackQuery: any): Promise<void> {
   await answerCallbackQuery(callbackQuery.id, '⏳ Menolak transaksi...')
 
   const order = await db.order.findUnique({ where: { id: orderId } })
-  if (!order) {
-    await answerCallbackQuery(callbackQuery.id, '❌ Transaksi tidak ditemukan')
-    return
+  if (!order) { await answerCallbackQuery(callbackQuery.id, '❌ Transaksi tidak ditemukan'); return }
+  if (order.status === 'cancelled') { await answerCallbackQuery(callbackQuery.id, '❌ Sudah ditolak sebelumnya'); return }
+  if (order.status === 'success') { await answerCallbackQuery(callbackQuery.id, '❌ Sudah sukses, tidak bisa ditolak'); return }
+
+  // Release assigned account if any
+  if (order.accountEmail) {
+    await db.accountStock.updateMany({
+      where: { orderId: order.id },
+      data: { isUsed: false, orderId: null },
+    })
   }
 
-  if (order.status === 'cancelled') {
-    await answerCallbackQuery(callbackQuery.id, '❌ Transaksi sudah ditolak sebelumnya')
-    return
-  }
+  await db.order.update({ where: { id: orderId }, data: { status: 'cancelled', accountEmail: null, accountPassword: null, accountInfo: null, downloadLink: null } })
 
-  if (order.status === 'success') {
-    await answerCallbackQuery(callbackQuery.id, '❌ Transaksi sudah sukses, tidak bisa ditolak')
-    return
-  }
+  const product = await db.product.findUnique({ where: { id: order.productId }, select: { name: true } })
+  const variant = await db.variant.findUnique({ where: { id: order.variantId }, select: { name: true, price: true } })
 
-  // Update status to cancelled
-  await db.order.update({
-    where: { id: orderId },
-    data: { status: 'cancelled' },
-  })
-
-  const product = await db.product.findUnique({
-    where: { id: order.productId },
-    select: { name: true },
-  })
-  const variant = await db.variant.findUnique({
-    where: { id: order.variantId },
-    select: { name: true, price: true },
-  })
-
-  // Edit the original message
+  const prevStatus = getStatusEmoji(order.status) + ' ' + getStatusLabel(order.status)
   const newMsg = `
 ❌ *TRANSAKSI DITOLAK* ❌
 
@@ -1124,23 +993,21 @@ async function handleReject(callbackQuery: any): Promise<void> {
 📦 *Produk:* ${escapeMd(product?.name || '-')}
 💰 *Total:* ${variant ? formatPrice(variant.price) : '-'}
 
-${getStatusEmoji(order.status)} ${getStatusLabel(order.status)} ➡️ 🔴 Dibatalkan
+${prevStatus} ➡️ 🔴 Dibatalkan
 
 🕐 *Rejected:* ${formatDate(new Date())}
 `.trim()
 
-  const keyboard: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      [
-        { text: '❌ Rejected', callback_data: 'noop' },
-        { text: '🏠 Menu', callback_data: 'cmd:start' },
+  await editMessageText(chatId, messageId, newMsg, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '❌ Rejected', callback_data: 'noop' }, { text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
-    ],
-  }
-
-  await editMessageText(chatId, messageId, newMsg, { reply_markup: keyboard })
+    },
+  })
 }
 
+// ---- DETAIL ----
 async function handleDetail(callbackQuery: any): Promise<void> {
   const { data, message } = callbackQuery
   const chatId = message.chat.id
@@ -1149,34 +1016,19 @@ async function handleDetail(callbackQuery: any): Promise<void> {
   await answerCallbackQuery(callbackQuery.id, '📋 Mengambil detail...')
 
   const details = await getOrderWithDetails(orderId)
-  if (!details) {
-    await sendMessage(chatId, '❌ Detail transaksi tidak ditemukan.')
-    return
-  }
+  if (!details) { await sendMessage(chatId, '❌ Detail transaksi tidak ditemukan.'); return }
 
   const msg = buildOrderDetailMessage(details)
-
-  let keyboard: InlineKeyboardMarkup | undefined
+  let keyboard: InlineKeyboardMarkup
   if (details.order.status === 'pending' || details.order.status === 'processing') {
     keyboard = {
       inline_keyboard: [
-        [
-          { text: '✅ Approve', callback_data: `approve:${orderId}` },
-          { text: '❌ Reject', callback_data: `reject:${orderId}` },
-        ],
-        [
-          { text: '🏠 Menu', callback_data: 'cmd:start' },
-        ],
+        [{ text: '✅ Approve', callback_data: `approve:${orderId}` }, { text: '❌ Reject', callback_data: `reject:${orderId}` }],
+        [{ text: '🏠 Menu', callback_data: 'cmd:start' }],
       ],
     }
   } else {
-    keyboard = {
-      inline_keyboard: [
-        [
-          { text: '🏠 Menu', callback_data: 'cmd:start' },
-        ],
-      ],
-    }
+    keyboard = { inline_keyboard: [[{ text: '🏠 Menu', callback_data: 'cmd:start' }]] }
   }
 
   if (details.product?.imageUrl) {
@@ -1186,15 +1038,16 @@ async function handleDetail(callbackQuery: any): Promise<void> {
   }
 }
 
+// ---- USER DETAIL CALLBACK ----
 async function handleUserDetailCallback(callbackQuery: any): Promise<void> {
   const { data, message } = callbackQuery
   const chatId = message.chat.id
   const username = data.replace('user_detail:', '')
-
   await answerCallbackQuery(callbackQuery.id, '👤 Mengambil data user...')
   await handleUserDetail(chatId, username)
 }
 
+// ---- COMMAND CALLBACK ----
 async function handleCommandCallback(callbackQuery: any): Promise<void> {
   const { data, message } = callbackQuery
   const chatId = message.chat.id
@@ -1204,35 +1057,19 @@ async function handleCommandCallback(callbackQuery: any): Promise<void> {
 
   try {
     switch (command) {
-      case 'start':
-        await handleStart(chatId)
-        break
-      case 'dashboard':
-        await handleDashboard(chatId)
-        break
-      case 'transaksi':
-        await handleTransaksi(chatId)
-        break
-      case 'transaksi_pending':
-        await handleTransaksiByStatus(chatId, 'pending')
-        break
-      case 'transaksi_sukses':
-        await handleTransaksiByStatus(chatId, 'success')
-        break
-      case 'cek_transaksi_prompt':
-        await handleCekTransaksiPrompt(chatId)
-        break
-      case 'users':
-        await handleUsers(chatId)
-        break
-      case 'produk':
-        await handleProduk(chatId)
-        break
-      case 'help':
-        await handleHelp(chatId)
-        break
-      default:
-        await sendMessage(chatId, `❓ Command tidak dikenali. Ketik /start untuk menu utama.`)
+      case 'start': await handleStart(chatId); break
+      case 'dashboard': await handleDashboard(chatId); break
+      case 'revenue': await handleRevenue(chatId); break
+      case 'transaksi': await handleTransaksi(chatId); break
+      case 'transaksi_pending': await handleTransaksiByStatus(chatId, 'pending'); break
+      case 'transaksi_sukses': await handleTransaksiByStatus(chatId, 'success'); break
+      case 'transaksi_dibatalkan': await handleTransaksiByStatus(chatId, 'cancelled'); break
+      case 'cek_transaksi_prompt': await handleCekTransaksiPrompt(chatId); break
+      case 'users': await handleUsers(chatId); break
+      case 'produk': await handleProduk(chatId); break
+      case 'stok': await handleStok(chatId); break
+      case 'help': await handleHelp(chatId); break
+      default: await sendMessage(chatId, '❓ Command tidak dikenali. Ketik /start untuk menu utama.')
     }
   } catch (error) {
     console.error(`[BOT] Error in command callback ${command}:`, error)
@@ -1240,11 +1077,12 @@ async function handleCommandCallback(callbackQuery: any): Promise<void> {
   }
 }
 
-// ======== POLLING LOOP ========
+// ============================================================
+// POLLING LOOP
+// ============================================================
 async function deleteWebhook(): Promise<boolean> {
   const s = await getTelegramSettings()
   if (!s) return false
-
   try {
     const url = `${TELEGRAM_API_BASE}${s.botToken}/deleteWebhook`
     const res = await fetch(url, {
@@ -1253,13 +1091,9 @@ async function deleteWebhook(): Promise<boolean> {
       body: JSON.stringify({ drop_pending_updates: false }),
     })
     const data = await res.json()
-    if (data.ok) {
-      console.log('[BOT] ✅ Webhook deleted successfully')
-      return true
-    } else {
-      console.error('[BOT] Failed to delete webhook:', data.description)
-      return false
-    }
+    if (data.ok) { console.log('[BOT] ✅ Webhook deleted'); return true }
+    console.error('[BOT] Failed to delete webhook:', data.description)
+    return false
   } catch (error) {
     console.error('[BOT] Error deleting webhook:', error)
     return false
@@ -1273,7 +1107,7 @@ async function getUpdates(): Promise<any[]> {
   const url = `${TELEGRAM_API_BASE}${s.botToken}/getUpdates`
   try {
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), (POLL_TIMEOUT + 10) * 1000) // Slightly longer than poll timeout
+    const timeout = setTimeout(() => controller.abort(), (POLL_TIMEOUT + 10) * 1000)
 
     const res = await fetch(url, {
       method: 'POST',
@@ -1288,256 +1122,220 @@ async function getUpdates(): Promise<any[]> {
     clearTimeout(timeout)
 
     const data = await res.json()
-    if (data.ok && Array.isArray(data.result)) {
-      return data.result
-    }
-
-    // If not ok, there might be a conflict (webhook is set)
-    if (data.error_code === 409) {
-      console.error('[BOT] Conflict detected! Trying to delete webhook...')
-      await deleteWebhook()
-    }
-
-    return []
-  } catch (error: any) {
-    // AbortError is expected during long polling, not a real error
-    if (error.name === 'AbortError') {
+    if (!data.ok) {
+      console.error('[BOT] getUpdates error:', data.description || data)
       return []
     }
-    // For other errors, log and return empty
-    console.error('[BOT] getUpdates error:', error.message || error)
+    return data.result || []
+  } catch (error: any) {
+    if (error.name === 'AbortError') return [] // Normal for long polling timeout
+    console.error('[BOT] getUpdates failed:', error.message || error)
     return []
   }
 }
 
 async function processUpdate(update: any): Promise<void> {
-  try {
-    if (update.message) {
-      const { chat, text, from } = update.message
-      if (text && text.startsWith('/')) {
-        totalMessagesProcessed++
-        console.log(`[BOT] Command from ${from?.username || from?.id}: ${text}`)
-        await handleCommand(chat.id, text, from)
-      } else if (text) {
-        // Non-command message - could be a response to a prompt
-        totalMessagesProcessed++
-        console.log(`[BOT] Message from ${from?.username || from?.id}: ${text}`)
-        // For now, treat non-command messages as potential transaction codes
-        const trimmedText = text.trim().toUpperCase()
-        if (trimmedText.startsWith('TRX-')) {
-          await handleCekTransaksi(chat.id, trimmedText)
-        } else {
-          await sendMessage(chat.id, '❓ Ketik /start untuk melihat menu utama atau /help untuk bantuan.')
-        }
-      }
-    }
+  // Update the last update ID
+  if (update.update_id && update.update_id > lastUpdateId) {
+    lastUpdateId = update.update_id
+  }
 
-    if (update.callback_query) {
-      console.log(`[BOT] Callback: ${update.callback_query.data}`)
-      await handleCallbackQuery(update.callback_query)
+  if (update.message) {
+    const { chat, text, from } = update.message
+    if (text && chat?.id) {
+      await handleCommand(chat.id, text, from)
     }
-  } catch (error) {
-    console.error('[BOT] Error processing update:', error)
+  } else if (update.callback_query) {
+    await handleCallbackQuery(update.callback_query)
   }
 }
 
 async function pollLoop(): Promise<void> {
-  if (!isRunning) return
+  if (isPolling) return
+  isPolling = true
 
-  try {
-    const updates = await getUpdates()
+  console.log('[BOT] 🚀 Starting polling loop...')
 
-    // Reset error counter on successful poll
-    consecutiveErrors = 0
+  // Delete webhook first (can't use both webhook + polling)
+  await deleteWebhook()
 
-    for (const update of updates) {
-      if (update.update_id > lastUpdateId) {
-        lastUpdateId = update.update_id
-      }
-      await processUpdate(update)
-    }
-  } catch (error) {
-    consecutiveErrors++
-    console.error(`[BOT] Poll error (${consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}):`, error)
-
-    if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-      console.error('[BOT] Too many consecutive errors. Resetting...')
+  while (isPolling) {
+    try {
+      const updates = await getUpdates()
       consecutiveErrors = 0
-      // Force refresh settings
-      invalidateSettingsCache()
+
+      for (const update of updates) {
+        await processUpdate(update)
+      }
+    } catch (error) {
+      consecutiveErrors++
+      console.error(`[BOT] Polling error (${consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}):`, error)
+
+      if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+        console.error('[BOT] ❌ Too many consecutive errors, stopping poll loop')
+        isPolling = false
+        break
+      }
+
+      await new Promise(resolve => setTimeout(resolve, POLL_RETRY_DELAY))
     }
-
-    // Wait longer before retrying after errors
-    await new Promise(resolve => setTimeout(resolve, POLL_RETRY_DELAY))
-    // Continue polling despite errors
   }
 
-  // Schedule next poll immediately (the long polling itself acts as the delay)
-  if (isRunning) {
-    setImmediate(pollLoop)
-  }
+  console.log('[BOT] Polling loop stopped')
 }
 
-// ======== HEALTH CHECK SERVER ========
-const healthServer = Bun.serve({
-  port: BOT_POLL_PORT,
-  async fetch(req) {
-    const url = new URL(req.url)
+// ============================================================
+// HTTP SERVER (for health checks, restart, reload settings)
+// ============================================================
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://localhost:${BOT_SERVICE_PORT}`)
 
-    if (url.pathname === '/health') {
-      const s = await getTelegramSettings()
-      return Response.json({
-        status: isRunning ? 'running' : 'stopped',
-        isPolling,
-        botConfigured: !!s,
-        lastUpdateId,
-        uptime: process.uptime(),
-        totalMessagesProcessed,
-        totalCallbacksProcessed,
-        consecutiveErrors,
-        lastActivityTime,
-        botStartTime: new Date(botStartTime).toISOString(),
-      })
-    }
+  // Health check endpoint
+  if (url.pathname === '/health' && req.method === 'GET') {
+    const uptime = Math.floor((Date.now() - botStartTime) / 1000)
+    const hours = Math.floor(uptime / 3600)
+    const minutes = Math.floor((uptime % 3600) / 60)
 
-    if (url.pathname === '/notify' && req.method === 'POST') {
-      // Internal endpoint to send notifications from the main app
-      try {
-        const body = await req.json()
-        const { message, imageUrl, replyMarkup } = body
-
-        const s = await getTelegramSettings()
-        if (!s) {
-          return Response.json({ success: false, error: 'Bot not configured' }, { status: 400 })
-        }
-
-        let success = false
-        if (imageUrl) {
-          success = await sendPhoto(s.chatId, imageUrl, message, {
-            reply_markup: replyMarkup,
-          })
-        } else {
-          success = await sendMessage(s.chatId, message, {
-            reply_markup: replyMarkup,
-          })
-        }
-
-        return Response.json({ success })
-      } catch (error) {
-        return Response.json({ success: false, error: String(error) }, { status: 500 })
-      }
-    }
-
-    if (url.pathname === '/reload-settings' && req.method === 'POST') {
-      // Force refresh settings cache
-      invalidateSettingsCache()
-      const s = await getTelegramSettings(true)
-      return Response.json({
-        success: true,
-        configured: !!s,
-        message: s ? 'Settings reloaded' : 'No settings found',
-      })
-    }
-
-    if (url.pathname === '/restart' && req.method === 'POST') {
-      // Restart the bot polling
-      isRunning = false
-      isPolling = false
-      consecutiveErrors = 0
-      invalidateSettingsCache()
-      setTimeout(() => startBot(), 1000)
-      return Response.json({ success: true, message: 'Restarting bot...' })
-    }
-
-    return Response.json({ error: 'Not found' }, { status: 404 })
-  },
-})
-
-console.log(`[BOT] Health check server running on port ${BOT_POLL_PORT}`)
-
-// ======== START BOT ========
-async function startBot(): Promise<void> {
-  console.log('[BOT] Starting Telegram Bot...')
-  botStartTime = Date.now()
-
-  // Wait for settings to be available
-  let attempts = 0
-  while (attempts < 30) {
-    const s = await getTelegramSettings(true)
-    if (s) {
-      console.log('[BOT] Telegram settings found. Initializing...')
-      break
-    }
-    console.log(`[BOT] Waiting for Telegram settings... (attempt ${attempts + 1}/30)`)
-    attempts++
-    await new Promise((resolve) => setTimeout(resolve, 5000))
-  }
-
-  const settings = await getTelegramSettings(true)
-  if (!settings) {
-    console.log('[BOT] No Telegram settings found after 150s. Starting in idle mode...')
-    // Keep checking periodically
-    const checkSettings = async () => {
-      const s = await getTelegramSettings(true)
-      if (s && !isRunning) {
-        console.log('[BOT] Settings detected! Initializing bot...')
-        await initializeBot()
-      }
-      if (!isRunning) {
-        setTimeout(checkSettings, 10000)
-      }
-    }
-    setTimeout(checkSettings, 10000)
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({
+      status: isPolling ? 'running' : 'stopped',
+      uptime: `${hours}h ${minutes}m`,
+      uptimeSeconds: uptime,
+      messagesProcessed: totalMessagesProcessed,
+      callbacksProcessed: totalCallbacksProcessed,
+      lastActivity: lastActivityTime ? formatDate(lastActivityTime) : 'none',
+      consecutiveErrors,
+      lastUpdateId,
+    }))
     return
   }
 
-  await initializeBot()
-}
+  // Restart polling endpoint
+  if (url.pathname === '/restart' && req.method === 'POST') {
+    console.log('[BOT] 🔄 Restarting polling...')
+    isPolling = false
+    setTimeout(async () => {
+      await pollLoop()
+    }, 1000)
 
-async function initializeBot(): Promise<void> {
-  // Step 1: Delete any existing webhook (CRITICAL - getUpdates won't work if webhook is set)
-  console.log('[BOT] Deleting any existing webhook...')
-  await deleteWebhook()
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ status: 'restarting', message: 'Polling will restart in 1 second' }))
+    return
+  }
 
-  // Step 2: Wait a moment after deleting webhook
-  await new Promise(resolve => setTimeout(resolve, 1000))
+  // Reload settings endpoint
+  if (url.pathname === '/reload-settings' && req.method === 'POST') {
+    console.log('[BOT] 🔄 Reloading settings...')
+    invalidateSettingsCache()
+    const newSettings = await getTelegramSettings(true)
 
-  // Step 3: Set bot commands
-  console.log('[BOT] Setting bot commands...')
-  await telegramAPI('setMyCommands', {
-    commands: [
-      { command: 'start', description: '🏠 Mulai bot & menu utama' },
-      { command: 'help', description: '❓ Bantuan & daftar command' },
-      { command: 'transaksi', description: '📦 Transaksi terbaru' },
-      { command: 'transaksi_pending', description: '🟡 Transaksi pending' },
-      { command: 'transaksi_sukses', description: '🟢 Transaksi sukses' },
-      { command: 'cek_transaksi', description: '🔍 Cek transaksi by kode' },
-      { command: 'users', description: '👥 Daftar user' },
-      { command: 'user_detail', description: '👤 Detail user' },
-      { command: 'dashboard', description: '📊 Statistik dashboard' },
-      { command: 'produk', description: '📦 Daftar produk' },
-    ],
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({
+      status: 'reloaded',
+      configured: !!newSettings,
+      chatId: newSettings?.chatId || null,
+    }))
+    return
+  }
+
+  // Send notification endpoint (called by website)
+  if (url.pathname === '/notify' && req.method === 'POST') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body)
+        const s = await getTelegramSettings()
+        if (!s) {
+          res.writeHead(503, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ error: 'Bot not configured' }))
+          return
+        }
+
+        // Support sending a custom message
+        if (data.message) {
+          const sent = await sendMessage(s.chatId, data.message, {
+            reply_markup: data.reply_markup,
+          })
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ sent }))
+          return
+        }
+
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: 'No message provided' }))
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: 'Invalid JSON' }))
+      }
+    })
+    return
+  }
+
+  // 404
+  res.writeHead(404, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify({ error: 'Not found' }))
+})
+
+// ============================================================
+// STARTUP
+// ============================================================
+async function startBot(): Promise<void> {
+  console.log('========================================')
+  console.log('🤖 Telegram Bot Service - Digital Store')
+  console.log('========================================')
+  console.log(`Port: ${BOT_SERVICE_PORT}`)
+  console.log(`Poll Timeout: ${POLL_TIMEOUT}s`)
+  console.log(`Started: ${formatDate(new Date())}`)
+  console.log('========================================')
+
+  // Start HTTP server
+  server.listen(BOT_SERVICE_PORT, () => {
+    console.log(`[HTTP] Server listening on port ${BOT_SERVICE_PORT}`)
+    console.log(`[HTTP] Endpoints: /health, /restart, /reload-settings, /notify`)
   })
 
-  // Step 4: Start polling
-  isRunning = true
-  isPolling = true
-  console.log('[BOT] ✅ Telegram Bot is running and polling for updates!')
-  pollLoop()
+  // Check settings
+  const s = await getTelegramSettings(true)
+  if (!s) {
+    console.log('[BOT] ⚠️  Telegram settings not configured yet')
+    console.log('[BOT] ⚠️  Configure Bot Token & Chat ID in admin panel, then restart')
+    console.log('[BOT] ⚠️  Waiting for settings...')
+  } else {
+    console.log(`[BOT] ✅ Bot configured for Chat ID: ${s.chatId}`)
+  }
+
+  // Start polling
+  await pollLoop()
+
+  // If polling stopped due to errors, try to restart after a delay
+  // Also periodically check for settings changes
+  setInterval(async () => {
+    if (!isPolling) {
+      const s = await getTelegramSettings(true)
+      if (s) {
+        console.log('[BOT] 🔄 Attempting to restart polling...')
+        consecutiveErrors = 0
+        await pollLoop()
+      }
+    }
+  }, 30000) // Check every 30 seconds
 }
 
-startBot()
-
-// Keep the process alive
-process.on('uncaughtException', (error) => {
-  console.error('[BOT] Uncaught exception:', error)
-  // Don't exit, try to recover
-  if (isRunning) {
-    console.log('[BOT] Attempting to continue polling...')
-  }
+// Handle graceful shutdown
+process.on('SIGINT', () => {
+  console.log('\n[BOT] 🛑 Shutting down gracefully...')
+  isPolling = false
+  server.close()
+  process.exit(0)
 })
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('[BOT] Unhandled rejection:', reason)
-  // Don't exit, try to recover
+process.on('SIGTERM', () => {
+  console.log('\n[BOT] 🛑 Received SIGTERM, shutting down...')
+  isPolling = false
+  server.close()
+  process.exit(0)
 })
+
+// Start!
+startBot().catch(console.error)
