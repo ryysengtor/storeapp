@@ -32,7 +32,6 @@ export default function ProductList() {
     return filtered
   }, [products, activeCategory, searchQuery])
 
-  // Separate featured and regular products
   const featuredProducts = filteredProducts.filter((p) => p.badges?.length > 0)
   const regularProducts = filteredProducts.filter((p) => !p.badges?.length)
 
@@ -107,8 +106,8 @@ export default function ProductList() {
             <TrendingUp className="w-5 h-5 text-neu-pink" />
             <h3 className="text-lg font-black">Produk Unggulan</h3>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {featuredProducts.slice(0, 3).map((product) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {featuredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -131,7 +130,7 @@ export default function ProductList() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {(activeCategory || searchQuery ? filteredProducts : [...regularProducts, ...featuredProducts.slice(3)]).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

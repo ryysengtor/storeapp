@@ -47,6 +47,21 @@ interface Product {
   updatedAt: string
 }
 
+interface PaymentMethod {
+  id: string
+  type: string // 'qris', 'ewallet', 'bank'
+  name: string
+  icon: string | null
+  accountNo: string | null
+  accountName: string | null
+  imageUrl: string | null
+  color: string | null
+  enabled: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
 interface Order {
   id: string
   transactionCode: string
@@ -85,6 +100,11 @@ interface StoreState {
   badges: Badge[]
   setBadges: (badges: Badge[]) => void
   fetchBadges: () => Promise<void>
+
+  // Payment Methods
+  paymentMethods: PaymentMethod[]
+  setPaymentMethods: (methods: PaymentMethod[]) => void
+  fetchPaymentMethods: () => Promise<void>
 
   // Orders
   orders: Order[]
@@ -176,6 +196,21 @@ export const useStore = create<StoreState>((set, get) => ({
       }
     } catch (error) {
       console.error('Failed to fetch badges:', error)
+    }
+  },
+
+  // Payment Methods
+  paymentMethods: [],
+  setPaymentMethods: (methods) => set({ paymentMethods: methods }),
+  fetchPaymentMethods: async () => {
+    try {
+      const res = await fetch('/api/payment-methods')
+      if (res.ok) {
+        const data = await res.json()
+        set({ paymentMethods: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch payment methods:', error)
     }
   },
 

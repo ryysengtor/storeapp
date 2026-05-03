@@ -11,13 +11,14 @@ import AdminPanel from '@/components/store/AdminPanel'
 import StoreFooter from '@/components/store/StoreFooter'
 
 export default function HomePage() {
-  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, adminToken } = useStore()
+  const { currentView, fetchProducts, fetchCategories, fetchBadges, fetchSettings, fetchPaymentMethods, adminToken } = useStore()
 
   useEffect(() => {
     fetchProducts()
     fetchCategories()
     fetchBadges()
     fetchSettings()
+    fetchPaymentMethods()
   }, [])
 
   return (

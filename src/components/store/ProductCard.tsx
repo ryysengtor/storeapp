@@ -1,14 +1,6 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { BadgeInfo, Flame, Star, TrendingUp } from 'lucide-react'
-
-const badgeIconMap: Record<string, React.ReactNode> = {
-  '🔥': <Flame className="w-3 h-3" />,
-  '⭐': <Star className="w-3 h-3" />,
-  '🚀': <TrendingUp className="w-3 h-3" />,
-  'ℹ️': <BadgeInfo className="w-3 h-3" />,
-}
 
 function getProductColor(name: string): string {
   const lower = name.toLowerCase()
@@ -58,22 +50,22 @@ export default function ProductCard({ product }: { product: any }) {
       className="w-full text-left"
     >
       <div className="neu-card overflow-hidden group">
-        {/* Product visual header */}
+        {/* Square product visual */}
         <div
-          className="relative h-28 sm:h-32 flex items-center justify-center border-b-3 border-[#1a1a1a]"
+          className="relative aspect-square flex items-center justify-center border-b-3 border-[#1a1a1a]"
           style={{ background: color }}
         >
-          <span className="text-5xl sm:text-6xl drop-shadow-lg group-hover:scale-110 transition-transform duration-300">
+          <span className="text-6xl sm:text-7xl drop-shadow-lg group-hover:scale-110 transition-transform duration-300">
             {icon}
           </span>
 
-          {/* Badges */}
+          {/* Badges - top right */}
           {product.badges?.length > 0 && (
             <div className="absolute top-2 right-2 flex flex-col gap-1">
               {product.badges.map((pb: any) => (
                 <span
                   key={pb.badge.id}
-                  className="neu-badge text-white"
+                  className="neu-badge text-white text-[10px]"
                   style={{ background: pb.badge.color }}
                 >
                   {pb.badge.icon} {pb.badge.name}
@@ -81,36 +73,27 @@ export default function ProductCard({ product }: { product: any }) {
               ))}
             </div>
           )}
+
+          {/* Price tag - bottom left */}
+          <div className="absolute bottom-2 left-2">
+            <span className="neu-badge bg-white text-[#1a1a1a] text-xs font-black">
+              {formatPrice(minPrice)}
+            </span>
+          </div>
         </div>
 
-        {/* Product info */}
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="text-lg font-black leading-tight">{product.name}</h3>
-              {product.category && (
-                <span className="text-xs font-bold text-muted-foreground mt-0.5 inline-block">
-                  {product.category.icon} {product.category.name}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {product.description && (
-            <p className="text-sm text-muted-foreground mt-2 line-clamp-2 font-medium">
-              {product.description}
-            </p>
-          )}
-
-          {/* Price & variants info */}
-          <div className="mt-3 flex items-end justify-between">
-            <div>
-              <p className="text-xs font-bold text-muted-foreground">Mulai dari</p>
-              <p className="text-xl font-black">{formatPrice(minPrice)}</p>
-            </div>
+        {/* Product info - compact */}
+        <div className="p-3">
+          <h3 className="text-sm font-black leading-tight truncate">{product.name}</h3>
+          <div className="flex items-center justify-between mt-1">
+            {product.category && (
+              <span className="text-[10px] font-bold text-muted-foreground truncate">
+                {product.category.icon} {product.category.name}
+              </span>
+            )}
             {product.variants?.length > 0 && (
-              <span className="neu-badge bg-neu-green text-[#1a1a1a]">
-                {product.variants.length} Varian
+              <span className="text-[10px] font-bold text-muted-foreground shrink-0 ml-1">
+                {product.variants.length} varian
               </span>
             )}
           </div>

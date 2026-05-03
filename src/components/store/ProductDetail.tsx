@@ -1,29 +1,60 @@
 'use client'
 
 import { useStore } from '@/lib/store'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { formatPrice, getProductColor, getProductIcon } from './ProductCard'
 import {
   ArrowLeft,
   CreditCard,
   MessageCircle,
   CheckCircle,
-  Clock,
   Shield,
   QrCode,
+  Smartphone,
+  Building2,
 } from 'lucide-react'
 
 export default function ProductDetail() {
-  const { products, selectedProductId, settings, setCurrentView, setSelectedProductId } = useStore()
+  const { products, selectedProductId, settings, paymentMethods, fetchPaymentMethods, setCurrentView, setSelectedProductId } = useStore()
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null)
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showQris, setShowQris] = useState(false)
   const [orderResult, setOrderResult] = useState<any>(null)
 
+  useEffect(() => {
+    fetchPaymentMethods()
+  }, [])
+
   const product = products.find((p) => p.id === selectedProductId)
+
+  // Only show enabled payment methods
+  const enabledMethods = paymentMethods.filter((m) => m.enabled)
+
+  // Group by type
+  const qrisMethods = enabledMethods.filter((m) => m.type === 'qris')
+  const ewalletMethods = enabledMethods.filter((m) => m.type === 'ewallet')
+  const bankMethods = enabledMethods.filter((m) => m.type === 'bank')
+
+  const getMethodIcon = (method: any) => {
+    if (method.type === 'qris') return <QrCode className="w-4 h-4" />
+    if (method.type === 'ewallet') return <Smartphone className="w-4 h-4" />
+    if (method.type === 'bank') return <Building2 className="w-4 h-4" />
+    return <CreditCard className="w-4 h-4" />
+  }
+
+  const getMethodLabel = (method: any) => {
+    if (method.type === 'qris') return 'QRIS'
+    if (method.type === 'bank') return `${method.name} - ${method.accountNo || ''}`
+    if (method.type === 'ewallet') return `${method.name}${method.accountNo ? ` - ${method.accountNo}` : ''}`
+    return method.name
+  }
+
+  const getSelectedMethodLabel = (methodId: string) => {
+    const method = enabledMethods.find((m) => m.id === methodId)
+    return method ? method.name : methodId
+  }
 
   if (!product) {
     return (
@@ -31,15 +62,7 @@ export default function ProductDetail() {
         <div className="neu-card-static p-12">
           <p className="text-5xl mb-4">😕</p>
           <p className="text-xl font-black">Produk Tidak Ditemukan</p>
-          <button
-            onClick={() => {
-              setCurrentView('store')
-              setSelectedProductId(null)
-            }}
-            className="neu-btn mt-6 px-6 py-3"
-          >
-            Kembali ke Toko
-          </button>
+          <button onClick={() => { setCurrentView('store'); setSelectedProductId(null) }} className="neu-btn mt-6 px-6 py-3">Kembali ke Toko</button>
         </div>
       </div>
     )
@@ -51,16 +74,18 @@ export default function ProductDetail() {
 
   const handleSubmit = async () => {
     if (!customerName || !customerPhone || !paymentMethod || !selectedVariant) return
-
     setIsSubmitting(true)
     try {
+      const methodObj = enabledMethods.find((m) => m.id === paymentMethod)
+      const methodName = methodObj ? methodObj.name : paymentMethod
+
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerName,
           customerPhone,
-          paymentMethod,
+          paymentMethod: methodName,
           productId: product.id,
           variantId: selectedVariant,
         }),
@@ -68,9 +93,8 @@ export default function ProductDetail() {
 
       if (res.ok) {
         const order = await res.json()
-        setOrderResult(order)
+        setOrderResult({ ...order, methodName })
 
-        // Build WhatsApp message
         const waNumber = settings.whatsappNumber || '6281234567890'
         const message = `🛒 *PESANAN BARU*
 
@@ -81,14 +105,13 @@ export default function ProductDetail() {
 📦 Produk: ${product.name}
 🏷️ Varian: ${selected?.name}
 💰 Harga: ${formatPrice(selected?.price || 0)}
-💳 Pembayaran: ${paymentMethod}
+💳 Pembayaran: ${methodName}
 🔑 Kode Transaksi: *${order.transactionCode}*
 ━━━━━━━━━━━━━━
 
 Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
 
-        const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`
-        window.open(waUrl, '_blank')
+        window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`, '_blank')
       }
     } catch (error) {
       console.error('Failed to create order:', error)
@@ -96,16 +119,6 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
       setIsSubmitting(false)
     }
   }
-
-  const paymentMethods = [
-    { id: 'qris', label: 'QRIS', icon: <QrCode className="w-4 h-4" /> },
-    { id: 'transfer_bca', label: 'Transfer BCA', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'transfer_bri', label: 'Transfer BRI', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'transfer_mandiri', label: 'Transfer Mandiri', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'gopay', label: 'GoPay', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'ovo', label: 'OVO', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'dana', label: 'DANA', icon: <CreditCard className="w-4 h-4" /> },
-  ]
 
   // Show order success
   if (orderResult) {
@@ -119,32 +132,15 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
           <p className="text-muted-foreground font-semibold mt-2">
             Pesanan Anda telah dibuat. Silakan lakukan pembayaran dan konfirmasi ke admin.
           </p>
-
           <div className="neu-card-static p-4 mt-6 text-left">
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="font-bold text-muted-foreground">Kode Transaksi</span>
-                <span className="font-black text-neu-pink">{orderResult.transactionCode}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-bold text-muted-foreground">Produk</span>
-                <span className="font-bold">{product.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-bold text-muted-foreground">Varian</span>
-                <span className="font-bold">{selected?.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-bold text-muted-foreground">Total</span>
-                <span className="font-black text-lg">{formatPrice(selected?.price || 0)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-bold text-muted-foreground">Pembayaran</span>
-                <span className="font-bold">{paymentMethod}</span>
-              </div>
+              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Kode Transaksi</span><span className="font-black text-neu-pink">{orderResult.transactionCode}</span></div>
+              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Produk</span><span className="font-bold">{product.name}</span></div>
+              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Varian</span><span className="font-bold">{selected?.name}</span></div>
+              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Total</span><span className="font-black text-lg">{formatPrice(selected?.price || 0)}</span></div>
+              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Pembayaran</span><span className="font-bold">{orderResult.methodName}</span></div>
             </div>
           </div>
-
           <div className="flex flex-col gap-3 mt-6">
             <button
               onClick={() => {
@@ -157,16 +153,7 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
               <MessageCircle className="w-5 h-5" />
               Konfirmasi Pembayaran
             </button>
-            <button
-              onClick={() => {
-                setCurrentView('store')
-                setSelectedProductId(null)
-                setOrderResult(null)
-              }}
-              className="neu-btn-outline px-6 py-3 w-full"
-            >
-              Kembali Belanja
-            </button>
+            <button onClick={() => { setCurrentView('store'); setSelectedProductId(null); setOrderResult(null) }} className="neu-btn-outline px-6 py-3 w-full">Kembali Belanja</button>
           </div>
         </div>
       </div>
@@ -175,74 +162,31 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
-      {/* Back button */}
-      <button
-        onClick={() => {
-          setCurrentView('store')
-          setSelectedProductId(null)
-        }}
-        className="neu-btn-outline px-4 py-2 text-sm flex items-center gap-2 mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Kembali
+      <button onClick={() => { setCurrentView('store'); setSelectedProductId(null) }} className="neu-btn-outline px-4 py-2 text-sm flex items-center gap-2 mb-6">
+        <ArrowLeft className="w-4 h-4" /> Kembali
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Product info */}
         <div>
           <div className="neu-card-static overflow-hidden">
-            {/* Product visual */}
-            <div
-              className="h-40 sm:h-48 flex items-center justify-center border-b-3 border-[#1a1a1a]"
-              style={{ background: color }}
-            >
+            <div className="h-40 sm:h-48 flex items-center justify-center border-b-3 border-[#1a1a1a]" style={{ background: color }}>
               <span className="text-7xl drop-shadow-lg">{icon}</span>
             </div>
-
             <div className="p-5">
-              {/* Badges */}
               {product.badges?.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-3">
                   {product.badges.map((pb: any) => (
-                    <span
-                      key={pb.badge.id}
-                      className="neu-badge text-white"
-                      style={{ background: pb.badge.color }}
-                    >
-                      {pb.badge.icon} {pb.badge.name}
-                    </span>
+                    <span key={pb.badge.id} className="neu-badge text-white" style={{ background: pb.badge.color }}>{pb.badge.icon} {pb.badge.name}</span>
                   ))}
                 </div>
               )}
-
               <h2 className="text-2xl font-black">{product.name}</h2>
-              {product.category && (
-                <p className="text-sm font-bold text-muted-foreground mt-1">
-                  {product.category.icon} {product.category.name}
-                </p>
-              )}
-
-              {product.description && (
-                <div className="mt-4">
-                  <h3 className="font-black text-sm mb-1">📋 Deskripsi</h3>
-                  <p className="text-sm text-muted-foreground font-medium leading-relaxed">
-                    {product.description}
-                  </p>
-                </div>
-              )}
-
-              {product.usage && (
-                <div className="mt-4">
-                  <h3 className="font-black text-sm mb-1">📝 Cara Penggunaan</h3>
-                  <p className="text-sm text-muted-foreground font-medium leading-relaxed">
-                    {product.usage}
-                  </p>
-                </div>
-              )}
+              {product.category && <p className="text-sm font-bold text-muted-foreground mt-1">{product.category.icon} {product.category.name}</p>}
+              {product.description && (<div className="mt-4"><h3 className="font-black text-sm mb-1">📋 Deskripsi</h3><p className="text-sm text-muted-foreground font-medium leading-relaxed">{product.description}</p></div>)}
+              {product.usage && (<div className="mt-4"><h3 className="font-black text-sm mb-1">📝 Cara Penggunaan</h3><p className="text-sm text-muted-foreground font-medium leading-relaxed">{product.usage}</p></div>)}
             </div>
           </div>
-
-          {/* Variant selection */}
           <div className="neu-card-static p-5 mt-5">
             <h3 className="font-black mb-3">🏷️ Pilih Varian</h3>
             <div className="grid gap-3">
@@ -257,12 +201,7 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-black">{variant.name}</p>
-                      <p className="text-xs text-muted-foreground font-semibold">
-                        Durasi: {variant.duration} bulan
-                      </p>
-                    </div>
+                    <div><p className="font-black">{variant.name}</p><p className="text-xs text-muted-foreground font-semibold">Durasi: {variant.duration} bulan</p></div>
                     <p className="text-lg font-black">{formatPrice(variant.price)}</p>
                   </div>
                 </button>
@@ -275,81 +214,133 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
         <div>
           <div className="neu-card-static p-5">
             <h3 className="font-black text-xl mb-1">🛒 Checkout</h3>
-            <p className="text-sm text-muted-foreground font-semibold mb-5">
-              Isi data untuk melakukan pemesanan
-            </p>
+            <p className="text-sm text-muted-foreground font-semibold mb-5">Isi data untuk melakukan pemesanan</p>
 
-            {/* Order summary */}
             {selected && (
               <div className="bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl p-4 mb-5 shadow-[3px_3px_0_0_#1a1a1a]">
                 <p className="text-xs font-bold text-muted-foreground mb-1">Ringkasan</p>
                 <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-black">{product.name}</p>
-                    <p className="text-sm font-bold text-muted-foreground">{selected.name}</p>
-                  </div>
+                  <div><p className="font-black">{product.name}</p><p className="text-sm font-bold text-muted-foreground">{selected.name}</p></div>
                   <p className="text-xl font-black">{formatPrice(selected.price)}</p>
                 </div>
               </div>
             )}
 
             <div className="space-y-4">
-              {/* Name */}
               <div>
                 <label className="text-sm font-black mb-1.5 block">👤 Nama Lengkap</label>
-                <input
-                  type="text"
-                  placeholder="Masukkan nama lengkap"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="neu-input w-full px-4 py-3 text-sm font-semibold"
-                />
+                <input type="text" placeholder="Masukkan nama lengkap" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="neu-input w-full px-4 py-3 text-sm font-semibold" />
               </div>
-
-              {/* WhatsApp */}
               <div>
                 <label className="text-sm font-black mb-1.5 block">📱 Nomor WhatsApp</label>
-                <input
-                  type="tel"
-                  placeholder="08xxxxxxxxxx"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  className="neu-input w-full px-4 py-3 text-sm font-semibold"
-                />
+                <input type="tel" placeholder="08xxxxxxxxxx" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="neu-input w-full px-4 py-3 text-sm font-semibold" />
               </div>
 
-              {/* Payment method */}
+              {/* Payment method - dynamic from API */}
               <div>
                 <label className="text-sm font-black mb-1.5 block">💳 Metode Pembayaran</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {paymentMethods.map((method) => (
-                    <button
-                      key={method.id}
-                      onClick={() => setPaymentMethod(method.id)}
-                      className={`p-3 border-3 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-                        paymentMethod === method.id
-                          ? 'border-[#1a1a1a] bg-neu-green shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
-                          : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a]'
-                      }`}
-                    >
-                      {method.icon}
-                      {method.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                {enabledMethods.length === 0 ? (
+                  <div className="bg-neu-cream border-3 border-dashed border-[#1a1a1a] rounded-xl p-4 text-center">
+                    <p className="text-sm font-bold text-muted-foreground">Belum ada metode pembayaran tersedia</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* QRIS Section */}
+                    {qrisMethods.length > 0 && (
+                      <div>
+                        <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1"><QrCode className="w-3 h-3" /> QRIS</p>
+                        <div className="grid gap-2">
+                          {qrisMethods.map((method) => (
+                            <button
+                              key={method.id}
+                              onClick={() => setPaymentMethod(method.id)}
+                              className={`w-full text-left p-3 border-3 rounded-xl text-sm font-bold flex items-center gap-3 transition-all ${
+                                paymentMethod === method.id
+                                  ? 'border-[#1a1a1a] bg-neu-green shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                                  : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a]'
+                              }`}
+                            >
+                              <QrCode className="w-5 h-5 shrink-0" />
+                              <span>QRIS - Scan untuk bayar</span>
+                            </button>
+                          ))}
+                        </div>
+                        {/* Show QRIS image when selected */}
+                        {qrisMethods.some((m) => m.id === paymentMethod) && qrisMethods[0]?.imageUrl && (
+                          <div className="neu-card-static p-4 mt-2 text-center">
+                            <p className="font-black text-sm mb-3">Scan QRIS untuk pembayaran</p>
+                            <img src={qrisMethods[0].imageUrl} alt="QRIS" className="max-w-[200px] mx-auto border-3 border-[#1a1a1a] rounded-lg" />
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-              {/* QRIS display */}
-              {paymentMethod === 'qris' && settings.qrisImageUrl && (
-                <div className="neu-card-static p-4 text-center">
-                  <p className="font-black text-sm mb-3">Scan QRIS untuk pembayaran</p>
-                  <img
-                    src={settings.qrisImageUrl}
-                    alt="QRIS"
-                    className="max-w-[200px] mx-auto border-3 border-[#1a1a1a] rounded-lg"
-                  />
-                </div>
-              )}
+                    {/* E-Wallet Section */}
+                    {ewalletMethods.length > 0 && (
+                      <div>
+                        <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1"><Smartphone className="w-3 h-3" /> E-Wallet</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {ewalletMethods.map((method) => (
+                            <button
+                              key={method.id}
+                              onClick={() => setPaymentMethod(method.id)}
+                              className={`p-3 border-3 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                                paymentMethod === method.id
+                                  ? 'border-[#1a1a1a] bg-neu-green shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                                  : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a]'
+                              }`}
+                            >
+                              <span className="text-base">{method.icon || '📱'}</span>
+                              <span className="truncate">{method.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {/* Show e-wallet number when selected */}
+                        {ewalletMethods.find((m) => m.id === paymentMethod)?.accountNo && (
+                          <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 mt-2">
+                            <p className="text-xs font-bold">
+                              Transfer ke: <span className="font-black">{ewalletMethods.find((m) => m.id === paymentMethod)?.accountNo}</span>
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Bank Transfer Section */}
+                    {bankMethods.length > 0 && (
+                      <div>
+                        <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1"><Building2 className="w-3 h-3" /> Bank Transfer</p>
+                        <div className="grid gap-2">
+                          {bankMethods.map((method) => (
+                            <button
+                              key={method.id}
+                              onClick={() => setPaymentMethod(method.id)}
+                              className={`w-full text-left p-3 border-3 rounded-xl text-sm font-bold flex items-center gap-3 transition-all ${
+                                paymentMethod === method.id
+                                  ? 'border-[#1a1a1a] bg-neu-green shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                                  : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a]'
+                              }`}
+                            >
+                              <div
+                                className="w-8 h-8 border-2 border-[#1a1a1a] rounded-md flex items-center justify-center text-sm shrink-0"
+                                style={{ background: method.color || '#f5f0e8' }}
+                              >
+                                {method.icon || '🏦'}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-black truncate">{method.name}</p>
+                                {method.accountNo && (
+                                  <p className="text-xs text-muted-foreground font-semibold truncate">{method.accountNo} {method.accountName ? `a/n ${method.accountName}` : ''}</p>
+                                )}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Submit */}
               <button
@@ -362,24 +353,16 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
                 }`}
               >
                 {isSubmitting ? (
-                  <>
-                    <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                    Memproses...
-                  </>
+                  <><div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" /> Memproses...</>
                 ) : (
-                  <>
-                    <MessageCircle className="w-5 h-5" />
-                    Pesan via WhatsApp
-                  </>
+                  <><MessageCircle className="w-5 h-5" /> Pesan via WhatsApp</>
                 )}
               </button>
 
-              {/* Info */}
               <div className="flex items-start gap-2 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3">
                 <Shield className="w-4 h-4 shrink-0 mt-0.5" />
                 <p className="text-xs font-semibold text-muted-foreground">
-                  Setelah checkout, Anda akan diarahkan ke WhatsApp admin untuk konfirmasi pembayaran. 
-                  Kode transaksi akan digenerate otomatis.
+                  Setelah checkout, Anda akan diarahkan ke WhatsApp admin untuk konfirmasi pembayaran. Kode transaksi akan digenerate otomatis.
                 </p>
               </div>
             </div>

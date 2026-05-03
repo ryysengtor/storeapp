@@ -79,6 +79,21 @@ model Setting {
   value String
 }
 
+model PaymentMethod {
+  id          String   @id @default(cuid())
+  type        String   // "qris", "ewallet", "bank"
+  name        String   // Display name e.g. "QRIS", "DANA", "BCA"
+  icon        String?  // Emoji icon
+  accountNo   String?  // Phone number for e-wallet, account number for bank
+  accountName String?  // Account holder name for bank
+  imageUrl    String?  // QRIS image URL
+  color       String?  // Brand color
+  enabled     Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model Admin {
   id       String @id @default(cuid())
   username String @unique
