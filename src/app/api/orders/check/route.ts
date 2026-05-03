@@ -36,25 +36,19 @@ export async function GET(request: Request) {
 
     const isOrderSuccess = order.status === 'success'
 
-    // Determine account credentials (only for premium products with success status)
-    let accountCredentials: { accountEmail: string; accountPassword: string; accountInfo: string | null } | null = null
-    if (product?.type === 'premium' && isOrderSuccess) {
-      accountCredentials = {
-        accountEmail: order.accountEmail ?? '',
-        accountPassword: order.accountPassword ?? '',
-        accountInfo: order.accountInfo ?? null,
-      }
-    }
+    // Strip sensitive fields from order for ALL statuses
+    const {
+      accountEmail: _accountEmail,
+      accountPassword: _accountPassword,
+      accountInfo: _accountInfo,
+      downloadLink: _orderDownloadLink,
+      ...safeOrder
+    } = order
 
-    // Determine download link (for digital products with success status)
-    let downloadLink: string | null = null
-    if (product?.type === 'digital' && isOrderSuccess) {
-      // Prefer order-level downloadLink, fallback to product downloadUrl
-      downloadLink = order.downloadLink ?? product.downloadUrl ?? null
-    }
-
+    // For success orders: do NOT return credentials/download link, indicate email sent instead
+    // For non-success orders: also keep credentials as null (waiting messages handled on frontend)
     return NextResponse.json({
-      ...order,
+      ...safeOrder,
       product: product ? {
         id: product.id,
         name: product.name,
@@ -62,8 +56,9 @@ export async function GET(request: Request) {
         type: product.type,
       } : null,
       variant,
-      accountCredentials,
-      downloadLink,
+      accountCredentials: null,
+      downloadLink: null,
+      ...(isOrderSuccess ? { emailSent: true } : {}),
     })
   } catch (error) {
     console.error('Failed to check order status:', error)

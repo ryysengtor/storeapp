@@ -28,6 +28,9 @@ interface Settings {
   musicUrl: string
   musicEnabled: string
   musicAutoplay: string
+  tutorialQris: string
+  tutorialBank: string
+  tutorialEwallet: string
 }
 
 interface Badge {
@@ -242,6 +245,9 @@ const defaultSettings: Settings = {
   musicUrl: '',
   musicEnabled: 'false',
   musicAutoplay: 'false',
+  tutorialQris: '',
+  tutorialBank: '',
+  tutorialEwallet: '',
 }
 
 export const useStore = create<StoreState>((set, get) => ({

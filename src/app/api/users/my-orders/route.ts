@@ -61,6 +61,27 @@ export async function GET(request: Request) {
           where: { id: order.variantId },
           select: { id: true, name: true, duration: true, price: true },
         })
+
+        const isOrderSuccess = order.status === 'success'
+
+        // For successful orders: strip sensitive fields, add emailSent flag
+        if (isOrderSuccess) {
+          const {
+            accountEmail: _accountEmail,
+            accountPassword: _accountPassword,
+            accountInfo: _accountInfo,
+            downloadLink: _downloadLink,
+            ...safeOrder
+          } = order
+          return {
+            ...safeOrder,
+            product,
+            variant,
+            emailSent: true,
+          }
+        }
+
+        // For non-success orders: keep all fields (so "waiting for admin" messages work)
         return {
           ...order,
           product,

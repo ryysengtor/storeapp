@@ -60,6 +60,10 @@ export async function PUT(request: Request) {
       'musicUrl',
       'musicEnabled',
       'musicAutoplay',
+      // Payment Tutorial Settings
+      'tutorialQris',
+      'tutorialBank',
+      'tutorialEwallet',
     ]
 
     const updates = Object.entries(body).filter(([key]) => validKeys.includes(key))

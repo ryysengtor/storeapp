@@ -20,15 +20,16 @@ export async function PUT(
       )
     }
 
-    if (!status) {
+    // At least one of status or paymentMethod must be provided
+    if (!status && !body.paymentMethod) {
       return NextResponse.json(
-        { error: 'Status is required' },
+        { error: 'Status or paymentMethod is required' },
         { status: 400 }
       )
     }
 
     const validStatuses = ['pending', 'paid', 'processing', 'success', 'cancelled']
-    if (!validStatuses.includes(status)) {
+    if (status && !validStatuses.includes(status)) {
       return NextResponse.json(
         { error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` },
         { status: 400 }
@@ -49,7 +50,16 @@ export async function PUT(
     }
 
     // Prepare update data
-    const updateData: Record<string, unknown> = { status }
+    const updateData: Record<string, unknown> = {}
+    
+    if (status) {
+      updateData.status = status
+    }
+
+    // Support updating paymentMethod
+    if (body.paymentMethod) {
+      updateData.paymentMethod = body.paymentMethod
+    }
 
     // Include userId in update if provided (supports null to unlink)
     if (userId !== undefined) {
@@ -112,7 +122,7 @@ export async function PUT(
     })
 
     // Send Telegram notification on status change (fire and forget)
-    if (status !== existing.status) {
+    if (status && status !== existing.status) {
       // Fetch product and variant info for the notification
       const product = await db.product.findUnique({
         where: { id: existing.productId },

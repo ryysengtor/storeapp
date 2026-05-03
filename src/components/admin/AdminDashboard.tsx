@@ -2119,6 +2119,9 @@ function SettingsTab() {
   const [musicData, setMusicData] = useState({
     musicUrl: '', musicEnabled: 'false', musicAutoplay: 'false',
   })
+  const [tutorialData, setTutorialData] = useState({
+    tutorialQris: '', tutorialBank: '', tutorialEwallet: '',
+  })
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -2133,6 +2136,11 @@ function SettingsTab() {
       musicEnabled: settings.musicEnabled || 'false',
       musicAutoplay: settings.musicAutoplay || 'false',
     })
+    setTutorialData({
+      tutorialQris: settings.tutorialQris || '',
+      tutorialBank: settings.tutorialBank || '',
+      tutorialEwallet: settings.tutorialEwallet || '',
+    })
   }, [settings])
 
   const handleSave = async () => {
@@ -2140,7 +2148,7 @@ function SettingsTab() {
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, ...musicData }),
+        body: JSON.stringify({ ...formData, ...musicData, ...tutorialData }),
       })
       if (res.ok) { await fetchSettings(); setSaved(true); setTimeout(() => setSaved(false), 2000) }
     } catch (error) { console.error('Failed to save settings:', error) }
@@ -2237,6 +2245,49 @@ function SettingsTab() {
             <button onClick={() => setMusicData({ ...musicData, musicAutoplay: musicData.musicAutoplay === 'true' ? 'false' : 'true' })} title={musicData.musicAutoplay === 'true' ? 'Nonaktifkan' : 'Aktifkan'}>
               {musicData.musicAutoplay === 'true' ? <ToggleRight className="w-8 h-8 text-green-500" /> : <ToggleLeft className="w-8 h-8 text-gray-300" />}
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tutorial Pembayaran Section */}
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-1 flex items-center gap-2">
+          📚 Tutorial Pembayaran
+        </h3>
+        <p className="text-xs text-gray-500 font-semibold mb-4">Atur panduan pembayaran untuk setiap metode</p>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">
+              <QrCode className="w-4 h-4" /> Cara Bayar QRIS
+            </label>
+            <textarea
+              value={tutorialData.tutorialQris}
+              onChange={(e) => setTutorialData({ ...tutorialData, tutorialQris: e.target.value })}
+              className="neu-admin-input min-h-[120px] resize-y"
+              placeholder={"1. Buka aplikasi e-wallet atau mobile banking Anda\n2. Pilih menu Scan QRIS\n3. Scan kode QRIS yang ditampilkan\n4. Pastikan nominal sesuai\n5. Konfirmasi pembayaran"}
+            />
+          </div>
+          <div>
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">
+              <Building2 className="w-4 h-4" /> Cara Transfer Bank
+            </label>
+            <textarea
+              value={tutorialData.tutorialBank}
+              onChange={(e) => setTutorialData({ ...tutorialData, tutorialBank: e.target.value })}
+              className="neu-admin-input min-h-[120px] resize-y"
+              placeholder={"1. Buka aplikasi mobile banking Anda\n2. Pilih menu Transfer\n3. Masukkan nomor rekening tujuan\n4. Masukkan nominal transfer\n5. Konfirmasi pembayaran"}
+            />
+          </div>
+          <div>
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">
+              <Smartphone className="w-4 h-4" /> Cara Bayar E-Wallet
+            </label>
+            <textarea
+              value={tutorialData.tutorialEwallet}
+              onChange={(e) => setTutorialData({ ...tutorialData, tutorialEwallet: e.target.value })}
+              className="neu-admin-input min-h-[120px] resize-y"
+              placeholder={"1. Buka aplikasi e-wallet Anda\n2. Pilih menu Transfer\n3. Masukkan nomor tujuan\n4. Masukkan nominal transfer\n5. Konfirmasi pembayaran"}
+            />
           </div>
         </div>
       </div>

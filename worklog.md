@@ -1,57 +1,75 @@
----
-Task ID: 5
-Agent: Main Agent
-Task: Update Admin Dashboard with SmtpTab, Music Config, Popup Iklan, Telegram simplification, and more
-
-Work Log:
-- Updated `src/lib/store.ts`:
-  - Added 11 new settings fields to Settings interface: mailScheme, mailMailer, mailHost, mailPort, mailUsername, mailPassword, mailFromAddress, mailFromName, musicUrl, musicEnabled, musicAutoplay
-  - Added `customerEmail?: string | null` to Order interface
-  - Updated defaultSettings with default values for all new fields
-- Updated `src/components/admin/AdminDashboard.tsx`:
-  1. Added imports: Music, Megaphone, Bell from lucide-react
-  2. Added 'smtp' to AdminTab type union
-  3. Added 'Email & SMTP' sidebar menu item with Mail icon and #6CB4EE color
-  4. Added `{activeTab === 'smtp' && <SmtpTab />}` in content area
-  5. Created SmtpTab component with full SMTP settings form, test connection, save
-  6. Updated SettingsTab with Music Configuration section
-  7. Updated BannersTab with Popup Iklan / Promosi section with full CRUD
-  8. Updated TelegramTab simplified to notification-only
-  9. Updated OrdersTab to show customer email
-- All lint checks pass with 0 errors
-
-Stage Summary:
-- SMTP Tab: Full email configuration panel with test connection and Gmail setup guide
-- Music Config: Background music settings with URL, enabled, and autoplay toggles
-- Popup Iklan: Complete CRUD for ad popups within BannersTab
-- Telegram: Simplified to notification-only with notification types display
-- Orders: Customer email now displayed in order details
+# Work Log
 
 ---
-Task ID: 6
-Agent: Main Agent
-Task: Update frontend store with email field, background music, popup improvements, and backend APIs
+Task ID: 1-2
+Agent: main
+Task: Update store.ts and settings API with payment tutorial settings
 
 Work Log:
-- Verified customerEmail field already added to ProductDetail checkout form
-- Verified customerEmail is included in the order POST body and WhatsApp message
-- Verified email field validation is enforced (required for checkout)
-- Verified AdPopup component already has 1:1 square aspect ratio
-- Verified BackgroundMusic component exists and is integrated in page.tsx
-- Updated upload API to support MP3 audio files with 20MB limit
-- Audio uploads go to /uploads/music/ directory
-- Updated SMTP settings API to accept new keys
-- Updated Order API to accept customerEmail field
-- Updated Order update API to send email on ACC (status change to success)
-- Created email service (src/lib/email.ts) with SMTP/nodemailer integration
-- Simplified Telegram Bot to notification-only
-- All lint checks pass with 0 errors
-- Dev server running correctly
+- Added `tutorialQris`, `tutorialBank`, `tutorialEwallet` to Settings interface in store.ts
+- Added default values for tutorial settings in defaultSettings
+- Added `tutorialQris`, `tutorialBank`, `tutorialEwallet` to validKeys in settings API route
 
 Stage Summary:
-- Email field in checkout: Required, validated, sent to API and WhatsApp
-- Background music: Player with autoplay support, floating toggle button
-- AdPopup: 1:1 square, compact, neubrutalism style
-- Upload API: Now supports MP3 uploads for music
-- Email on ACC: Automatic email sending via SMTP when admin approves order
-- Telegram Bot: Simplified to notification-only, no commands
+- Store and settings API now support payment tutorial configuration
+
+---
+Task ID: 3
+Agent: full-stack-developer (subagent)
+Task: Rewrite ProductDetail.tsx with 2-step checkout
+
+Work Log:
+- Complete rewrite of ProductDetail.tsx with 3 states: 'form', 'payment', 'success'
+- Step 1: Product info + variant selection + user data form (Nama, Email, WhatsApp)
+- Step 2: Payment page with order details, transaction code with copy button, payment method selection, QRIS display/download, payment tutorials, WhatsApp confirmation
+- Success: Shows "Cek email Anda" notification (no sensitive data), transaction code, WhatsApp confirmation button
+- Added payment method update on server when user selects one in Step 2
+
+Stage Summary:
+- 2-step checkout flow fully implemented
+- Transaction code generated after Step 1 → shown in Step 2 with copy button
+- Payment tutorial section shows based on selected payment method
+- WhatsApp confirmation with auto-generated detailed message
+
+---
+Task ID: 6-7
+Agent: full-stack-developer (subagent)
+Task: Update APIs and frontend components for data security
+
+Work Log:
+- Updated orders/check API: stripped accountEmail, accountPassword, accountInfo, downloadLink from response; added emailSent flag for success orders
+- Updated my-orders API: same stripping for success orders, added emailSent flag
+- Updated CekTransaksi.tsx: replaced credentials/download display with green email notification box
+- Updated ProdukSukses.tsx: replaced all delivery content with email notification box
+
+Stage Summary:
+- Sensitive data no longer exposed via APIs or website after transaction success
+- Email notification boxes show "Cek email Anda untuk melihat detail produk"
+- Non-success orders still show "waiting for admin" messages
+
+---
+Task ID: 8
+Agent: full-stack-developer (subagent)
+Task: Add payment tutorial to admin Settings tab
+
+Work Log:
+- Added tutorialData state to SettingsTab
+- Added "Tutorial Pembayaran" section with 3 textareas (QRIS, Bank, E-wallet)
+- Integrated with existing save functionality
+
+Stage Summary:
+- Admin can configure payment tutorials from Settings tab
+- Tutorials displayed in checkout Step 2 based on selected payment method
+
+---
+Task ID: 10
+Agent: main
+Task: Fix payment method update on order when selected in Step 2
+
+Work Log:
+- Updated orders/[id] PUT endpoint to support paymentMethod field
+- Added PUT request to update payment method in ProductDetail when user confirms
+- Fixed status validation to handle undefined status
+
+Stage Summary:
+- Payment method is now properly updated on the order when user selects one in Step 2
