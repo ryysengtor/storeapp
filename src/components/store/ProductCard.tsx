@@ -83,15 +83,29 @@ export default function ProductCard({ product }: { product: any }) {
           {/* Badges - top right */}
           {product.badges?.length > 0 && (
             <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
-              {product.badges.map((pb: any) => (
-                <span
-                  key={pb.badge.id}
-                  className="neu-badge text-white text-[10px]"
-                  style={{ background: pb.badge.color }}
-                >
-                  {pb.badge.icon} {pb.badge.name}
-                </span>
-              ))}
+              {product.badges.map((pb: any) => {
+                const badge = pb.badge
+                const isGradient = !!(badge.gradientFrom && badge.gradientTo)
+                const bgStyle = isGradient
+                  ? { background: `linear-gradient(135deg, ${badge.gradientFrom}, ${badge.gradientTo})` }
+                  : { background: badge.color }
+                return (
+                  <span
+                    key={badge.id}
+                    className="neu-badge-animated text-white text-[10px]"
+                    style={bgStyle}
+                  >
+                    {badge.iconType === 'gif' && badge.gifUrl ? (
+                      <span className="neu-badge-gif">
+                        <img src={badge.gifUrl} alt="" className="w-3.5 h-3.5 object-contain" />
+                      </span>
+                    ) : badge.icon ? (
+                      <span>{badge.icon}</span>
+                    ) : null}
+                    {badge.name}
+                  </span>
+                )
+              })}
             </div>
           )}
 

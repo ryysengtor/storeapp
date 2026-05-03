@@ -8,7 +8,7 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    const { name, icon, color } = body
+    const { name, icon, color, gradientFrom, gradientTo, iconType, gifUrl } = body
 
     const existing = await db.badge.findUnique({ where: { id } })
     if (!existing) {
@@ -24,6 +24,10 @@ export async function PUT(
         name: name ?? existing.name,
         icon: icon !== undefined ? icon : existing.icon,
         color: color ?? existing.color,
+        gradientFrom: gradientFrom !== undefined ? gradientFrom : existing.gradientFrom,
+        gradientTo: gradientTo !== undefined ? gradientTo : existing.gradientTo,
+        iconType: iconType ?? existing.iconType,
+        gifUrl: gifUrl !== undefined ? gifUrl : existing.gifUrl,
       },
     })
 

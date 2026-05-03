@@ -24,6 +24,10 @@ interface Badge {
   name: string
   icon: string | null
   color: string
+  gradientFrom: string | null
+  gradientTo: string | null
+  iconType: string
+  gifUrl: string | null
 }
 
 interface Category {

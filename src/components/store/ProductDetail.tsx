@@ -373,9 +373,29 @@ ${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembay
             <div className="p-5">
               {product.badges?.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-3">
-                  {product.badges.map((pb: any) => (
-                    <span key={pb.badge.id} className="neu-badge text-white" style={{ background: pb.badge.color }}>{pb.badge.icon} {pb.badge.name}</span>
-                  ))}
+                  {product.badges.map((pb: any) => {
+                    const badge = pb.badge
+                    const isGradient = !!(badge.gradientFrom && badge.gradientTo)
+                    const bgStyle = isGradient
+                      ? { background: `linear-gradient(135deg, ${badge.gradientFrom}, ${badge.gradientTo})` }
+                      : { background: badge.color }
+                    return (
+                      <span
+                        key={badge.id}
+                        className="neu-badge-animated text-white"
+                        style={bgStyle}
+                      >
+                        {badge.iconType === 'gif' && badge.gifUrl ? (
+                          <span className="neu-badge-gif">
+                            <img src={badge.gifUrl} alt="" className="w-4 h-4 object-contain" />
+                          </span>
+                        ) : badge.icon ? (
+                          <span>{badge.icon}</span>
+                        ) : null}
+                        {badge.name}
+                      </span>
+                    )
+                  })}
                 </div>
               )}
               <h2 className="text-2xl font-black">{product.name}</h2>

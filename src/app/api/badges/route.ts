@@ -27,7 +27,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { name, icon, color } = body
+    const { name, icon, color, gradientFrom, gradientTo, iconType, gifUrl } = body
 
     if (!name) {
       return NextResponse.json(
@@ -41,6 +41,10 @@ export async function POST(request: Request) {
         name,
         icon: icon || null,
         color: color || '#FF6B6B',
+        gradientFrom: gradientFrom || null,
+        gradientTo: gradientTo || null,
+        iconType: iconType || 'emoji',
+        gifUrl: gifUrl || null,
       },
     })
 

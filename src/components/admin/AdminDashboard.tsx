@@ -84,20 +84,20 @@ interface AdminDashboardProps {
   onLogout: () => void
 }
 
-const sidebarItems: { id: AdminTab; label: string; icon: React.ElementType }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'premium-products', label: 'Produk Premium', icon: Package },
-  { id: 'digital-products', label: 'Produk Digital', icon: Monitor },
-  { id: 'categories', label: 'Kategori', icon: Tags },
-  { id: 'badges', label: 'Badge', icon: Award },
-  { id: 'orders', label: 'Pesanan', icon: ShoppingCart },
-  { id: 'payment', label: 'Pembayaran', icon: CreditCard },
-  { id: 'banners', label: 'Banner', icon: ImagePlus },
-  { id: 'theme', label: 'Tema', icon: Palette },
-  { id: 'settings', label: 'Pengaturan', icon: Settings },
-  { id: 'account-stock', label: 'Stok Akun', icon: KeyRound },
-  { id: 'users', label: 'Pengguna', icon: Users },
-  { id: 'telegram', label: 'Telegram', icon: Send },
+const sidebarItems: { id: AdminTab; label: string; icon: React.ElementType; color: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: '#FFE156' },
+  { id: 'premium-products', label: 'Produk Premium', icon: Package, color: '#7CFF7C' },
+  { id: 'digital-products', label: 'Produk Digital', icon: Monitor, color: '#6CB4EE' },
+  { id: 'categories', label: 'Kategori', icon: Tags, color: '#FFB347' },
+  { id: 'badges', label: 'Badge', icon: Award, color: '#FF6B9D' },
+  { id: 'orders', label: 'Pesanan', icon: ShoppingCart, color: '#C89EFF' },
+  { id: 'payment', label: 'Pembayaran', icon: CreditCard, color: '#7CFF7C' },
+  { id: 'banners', label: 'Banner', icon: ImagePlus, color: '#6CB4EE' },
+  { id: 'theme', label: 'Tema', icon: Palette, color: '#C89EFF' },
+  { id: 'settings', label: 'Pengaturan', icon: Settings, color: '#FFB347' },
+  { id: 'account-stock', label: 'Stok Akun', icon: KeyRound, color: '#FFE156' },
+  { id: 'users', label: 'Pengguna', icon: Users, color: '#6CB4EE' },
+  { id: 'telegram', label: 'Telegram', icon: Send, color: '#FF6B9D' },
 ]
 
 export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
@@ -152,7 +152,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-1.5">
+        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-1">
           {sidebarItems.map((item) => {
             const Icon = item.icon
             const isActive = activeTab === item.id
@@ -160,14 +160,19 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
               <button
                 key={item.id}
                 onClick={() => handleTabChange(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold transition-all ${
+                className={`neu-sidebar-item w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold transition-all rounded-lg ${
                   isActive
-                    ? 'bg-[#1a1a1a] text-white border-2 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5 rounded-lg'
-                    : 'text-[#1a1a1a] hover:bg-neu-yellow/30 rounded-lg border-2 border-transparent'
+                    ? `neu-sidebar-item-active bg-[#1a1a1a] text-white border-2 border-[#1a1a1a] shadow-[3px_3px_0_0_${item.color}] -translate-x-0.5 -translate-y-0.5`
+                    : 'text-[#1a1a1a] hover:bg-neu-cream border-2 border-transparent hover:border-[#1a1a1a]/20'
                 }`}
+                style={isActive ? { boxShadow: `3px 3px 0 0 ${item.color}` } : undefined}
                 title={sidebarCollapsed ? item.label : undefined}
               >
-                <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-white' : ''}`} />
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                  isActive ? 'bg-white/20' : ''
+                }`} style={!isActive ? { background: `${item.color}30` } : undefined}>
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : ''}`} style={!isActive ? { color: item.color } : undefined} />
+                </div>
                 {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
               </button>
             )
@@ -414,30 +419,30 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
-        <p className="text-sm text-gray-500">{filteredProducts.length} {type === 'premium' ? 'aplikasi premium' : 'produk digital'}</p>
+        <p className="text-sm font-bold text-gray-500">{filteredProducts.length} {type === 'premium' ? 'aplikasi premium' : 'produk digital'}</p>
         <button
           onClick={() => { resetForm(); setShowForm(true) }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors"
+          className="neu-admin-btn-primary"
         >
           <Plus className="w-4 h-4" /> Tambah {type === 'premium' ? 'Premium' : 'Digital'}
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+        <div className="neu-admin-card p-6 mb-6">
           <div className="flex items-center justify-between mb-5">
-            <h3 className="text-base font-semibold text-gray-900">{editingId ? 'Edit Produk' : 'Tambah Produk'}</h3>
-            <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+            <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Produk' : 'Tambah Produk'}</h3>
+            <button onClick={resetForm} className="p-1.5 hover:bg-neu-red/20 rounded-lg border-2 border-[#1a1a1a]"><X className="w-5 h-5 text-[#1a1a1a]" /></button>
           </div>
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Produk *</label>
-                <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="YouTube Premium" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Nama Produk *</label>
+                <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="neu-admin-input" placeholder="YouTube Premium" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Kategori</label>
-                <select value={formData.categoryId} onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent">
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Kategori</label>
+                <select value={formData.categoryId} onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })} className="neu-admin-input">
                   <option value="">-- Pilih Kategori --</option>
                   {categories.map((cat) => (<option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>))}
                 </select>
@@ -447,38 +452,38 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
             {/* Download URL for digital products */}
             {formData.type === 'digital' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5">
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">
                   <Download className="w-4 h-4" /> Link Download File
                 </label>
-                <input type="text" value={formData.downloadUrl} onChange={(e) => setFormData({ ...formData, downloadUrl: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="https://drive.google.com/file/d/xxx" />
+                <input type="text" value={formData.downloadUrl} onChange={(e) => setFormData({ ...formData, downloadUrl: e.target.value })} className="neu-admin-input" placeholder="https://drive.google.com/file/d/xxx" />
                 <p className="text-xs text-gray-400 mt-1">Link file download yang akan diberikan setelah transaksi disetujui</p>
               </div>
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Deskripsi</label>
-              <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent min-h-[80px] resize-y" placeholder="Deskripsi lengkap produk..." />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Deskripsi</label>
+              <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="neu-admin-input min-h-[80px] resize-y" placeholder="Deskripsi lengkap produk..." />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Cara Penggunaan</label>
-              <textarea value={formData.usage} onChange={(e) => setFormData({ ...formData, usage: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent min-h-[60px] resize-y" placeholder="Cara penggunaan produk..." />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Cara Penggunaan</label>
+              <textarea value={formData.usage} onChange={(e) => setFormData({ ...formData, usage: e.target.value })} className="neu-admin-input min-h-[60px] resize-y" placeholder="Cara penggunaan produk..." />
             </div>
 
             {/* Image */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5"><ImageIcon className="w-4 h-4" /> Gambar Produk</label>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5"><ImageIcon className="w-4 h-4" /> Gambar Produk</label>
               <div className="flex gap-3 items-start">
                 <div className="flex-1">
-                  <input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="https://example.com/image.png" />
+                  <input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-admin-input" placeholder="https://example.com/image.png" />
                 </div>
-                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border border-gray-300 rounded-lg text-sm cursor-pointer hover:bg-gray-50 shrink-0">
+                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
                   <Upload className="w-4 h-4" /> Upload
                   <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload gambar') } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} />
                 </label>
               </div>
               {formData.imageUrl && (
                 <div className="mt-3 flex items-start gap-3">
-                  <div className="w-16 h-16 rounded-lg border border-gray-200 overflow-hidden shrink-0 bg-gray-50">
+                  <div className="w-16 h-16 rounded-lg border-2 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-50">
                     <img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                   </div>
                   <button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs text-red-500 hover:underline">Hapus gambar</button>
@@ -488,7 +493,7 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
 
             {/* Badges */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Badge Produk</label>
+              <label className="block text-sm font-black text-[#1a1a1a] mb-1">Badge Produk</label>
               <div className="flex flex-wrap gap-2">
                 {badges.map((badge) => (
                   <button key={badge.id} onClick={() => toggleBadge(badge.id)} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${formData.selectedBadges.includes(badge.id) ? 'opacity-100 ring-2 ring-offset-1' : 'opacity-50'}`} style={{ background: badge.color, color: 'white', ringColor: badge.color }}>
@@ -502,15 +507,15 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
             {formData.type === 'premium' && (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-gray-700">Varian Produk</label>
+                  <label className="text-sm font-black text-[#1a1a1a]">Varian Produk</label>
                   <button onClick={addVariant} className="text-xs text-[#1a1a2e] font-medium hover:underline flex items-center gap-1"><Plus className="w-3 h-3" /> Tambah</button>
                 </div>
                 <div className="space-y-2">
                   {formData.variants.map((variant, index) => (
                     <div key={index} className="flex gap-2 items-center">
-                      <input type="text" value={variant.name} onChange={(e) => updateVariant(index, 'name', e.target.value)} className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="1 Bulan" />
-                      <input type="number" value={variant.duration || ''} onChange={(e) => updateVariant(index, 'duration', parseInt(e.target.value) || 0)} className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Bln" />
-                      <input type="number" value={variant.price || ''} onChange={(e) => updateVariant(index, 'price', parseInt(e.target.value) || 0)} className="w-32 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Harga" />
+                      <input type="text" value={variant.name} onChange={(e) => updateVariant(index, 'name', e.target.value)} className="flex-1 px-3 py-2 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[3px_3px_0_0_#1a1a1a] outline-none" placeholder="1 Bulan" />
+                      <input type="number" value={variant.duration || ''} onChange={(e) => updateVariant(index, 'duration', parseInt(e.target.value) || 0)} className="w-20 px-3 py-2 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[3px_3px_0_0_#1a1a1a] outline-none" placeholder="Bln" />
+                      <input type="number" value={variant.price || ''} onChange={(e) => updateVariant(index, 'price', parseInt(e.target.value) || 0)} className="w-32 px-3 py-2 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[2px_2px_0_0_#1a1a1a] focus:shadow-[3px_3px_0_0_#1a1a1a] outline-none" placeholder="Harga" />
                       {formData.variants.length > 1 && (
                         <button onClick={() => removeVariant(index)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button>
                       )}
@@ -523,16 +528,16 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
             {/* Price for digital */}
             {formData.type === 'digital' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Harga (Rp)</label>
-                <input type="number" value={formData.variants[0]?.price || ''} onChange={(e) => { const updated = [...formData.variants]; updated[0] = { name: 'Digital', duration: 0, price: parseInt(e.target.value) || 0 }; setFormData({ ...formData, variants: updated }) }} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="50000" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Harga (Rp)</label>
+                <input type="number" value={formData.variants[0]?.price || ''} onChange={(e) => { const updated = [...formData.variants]; updated[0] = { name: 'Digital', duration: 0, price: parseInt(e.target.value) || 0 }; setFormData({ ...formData, variants: updated }) }} className="neu-admin-input" placeholder="50000" />
               </div>
             )}
 
             <div className="flex gap-3 pt-2">
-              <button onClick={handleSave} className="inline-flex items-center gap-2 px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
+              <button onClick={handleSave} className="neu-admin-btn-save">
                 <Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}
               </button>
-              <button onClick={resetForm} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
+              <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
             </div>
           </div>
         </div>
@@ -540,17 +545,17 @@ function ProductsTab({ type }: { type: 'premium' | 'digital' }) {
 
       <div className="space-y-3">
         {filteredProducts.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              {type === 'premium' ? <Package className="w-8 h-8 text-gray-400" /> : <Monitor className="w-8 h-8 text-gray-400" />}
+          <div className="col-span-full neu-admin-card p-12 text-center">
+            <div className="w-16 h-16 bg-neu-yellow/20 border-3 border-[#1a1a1a] rounded-full flex items-center justify-center mx-auto mb-3 shadow-[3px_3px_0_0_#1a1a1a]">
+              {type === 'premium' ? <Package className="w-8 h-8 text-[#1a1a1a]" /> : <Monitor className="w-8 h-8 text-[#1a1a1a]" />}
             </div>
-            <p className="text-base font-medium text-gray-700">Belum Ada {type === 'premium' ? 'Aplikasi Premium' : 'Produk Digital'}</p>
-            <p className="text-sm text-gray-400 mt-1">Tambahkan produk baru untuk memulai</p>
+            <p className="text-base font-black text-[#1a1a1a]">Belum Ada {type === 'premium' ? 'Aplikasi Premium' : 'Produk Digital'}</p>
+            <p className="text-sm font-semibold text-gray-500 mt-1">Tambahkan produk baru untuk memulai</p>
           </div>
         ) : (
           filteredProducts.map((product) => (
-            <div key={product.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 rounded-lg border border-gray-200 flex items-center justify-center shrink-0 overflow-hidden bg-gray-50">
+            <div key={product.id} className="neu-admin-card p-4 flex items-center gap-4 hover:-translate-x-0.5 hover:-translate-y-0.5">
+              <div className="w-12 h-12 rounded-lg border-2 border-[#1a1a1a] flex items-center justify-center shrink-0 overflow-hidden bg-gray-50">
                 {product.imageUrl ? <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" /> : (product.type === 'digital' ? <Monitor className="w-6 h-6 text-gray-400" /> : <Package className="w-6 h-6 text-gray-400" />)}
               </div>
               <div className="flex-1 min-w-0">
@@ -615,7 +620,7 @@ function OrdersTab() {
             key={opt.value}
             onClick={() => setStatusFilter(opt.value)}
             className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${
-              statusFilter === opt.value ? 'bg-[#1a1a2e] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              statusFilter === opt.value ? 'bg-[#1a1a1a] text-white border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] font-black' : 'bg-white text-[#1a1a1a] border-3 border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] font-bold'
             }`}
           >
             {opt.label}
@@ -625,17 +630,17 @@ function OrdersTab() {
 
       <div className="space-y-3">
         {filteredOrders.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
+          <div className="neu-admin-card p-12 text-center">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
               <ShoppingCart className="w-8 h-8 text-gray-400" />
             </div>
-            <p className="text-base font-medium text-gray-700">Belum Ada Pesanan</p>
+            <p className="text-base font-black text-[#1a1a1a]">Belum Ada Pesanan</p>
           </div>
         ) : (
           filteredOrders.map((order) => {
             const productType = getProductType(order.productId)
             return (
-              <div key={order.id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+              <div key={order.id} className="neu-admin-card p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-3">
@@ -708,7 +713,7 @@ function OrdersTab() {
                   <div className="flex flex-col gap-2 shrink-0">
                     {order.status === 'pending' && (
                       <>
-                        <button onClick={() => handleUpdateStatus(order.id, 'processing')} className="px-3 py-2 text-xs font-medium bg-[#1a1a2e] text-white rounded-lg hover:bg-[#2a2a4e] transition-colors whitespace-nowrap">Proses</button>
+                        <button onClick={() => handleUpdateStatus(order.id, 'processing')} className="px-3 py-2 text-xs font-medium neu-admin-btn-primary rounded-lg hover:bg-[#2a2a4e] transition-colors whitespace-nowrap">Proses</button>
                         <button onClick={() => handleUpdateStatus(order.id, 'cancelled')} className="px-3 py-2 text-xs font-medium bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors whitespace-nowrap">Batal</button>
                       </>
                     )}
@@ -777,41 +782,41 @@ function CategoriesTab() {
     <div>
       <div className="flex items-center justify-between mb-5">
         <p className="text-sm text-gray-500">{categories.length} kategori</p>
-        <button onClick={() => { resetForm(); setShowForm(true) }} className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors">
+        <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-admin-btn-primary">
           <Plus className="w-4 h-4" /> Tambah Kategori
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+        <div className="neu-admin-card p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-gray-900">{editingId ? 'Edit Kategori' : 'Tambah Kategori'}</h3>
+            <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Kategori' : 'Tambah Kategori'}</h3>
             <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
           </div>
           <div className="flex gap-3 items-end">
             <div className="w-20">
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Icon</label>
-              <input type="text" value={formData.icon} onChange={(e) => setFormData({ ...formData, icon: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="📱" />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Icon</label>
+              <input type="text" value={formData.icon} onChange={(e) => setFormData({ ...formData, icon: e.target.value })} className="neu-admin-input text-center" placeholder="📱" />
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Kategori *</label>
-              <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Streaming" />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Nama Kategori *</label>
+              <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="neu-admin-input" placeholder="Streaming" />
             </div>
             <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
-            <button onClick={resetForm} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
+            <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
           </div>
         </div>
       )}
 
       <div className="space-y-2">
         {categories.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
+          <div className="neu-admin-card p-12 text-center">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><Tags className="w-8 h-8 text-gray-400" /></div>
-            <p className="text-base font-medium text-gray-700">Belum Ada Kategori</p>
+            <p className="text-base font-black text-[#1a1a1a]">Belum Ada Kategori</p>
           </div>
         ) : (
           categories.map((cat) => (
-            <div key={cat.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between shadow-sm">
+            <div key={cat.id} className="neu-admin-card p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <span className="text-xl">{cat.icon || '📁'}</span>
                 <span className="font-medium text-gray-900">{cat.name}</span>
@@ -833,14 +838,34 @@ function BadgesTab() {
   const { badges, fetchBadges } = useStore()
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [formData, setFormData] = useState({ name: '', icon: '', color: '#FF6B6B' })
+  const [formData, setFormData] = useState({
+    name: '', icon: '', color: '#FF6B6B',
+    gradientFrom: '#FF6B6B', gradientTo: '#C89EFF',
+    iconType: 'emoji' as 'emoji' | 'icon' | 'gif',
+    gifUrl: '',
+    colorMode: 'solid' as 'solid' | 'gradient',
+  })
 
   useEffect(() => { fetchBadges() }, [])
 
-  const resetForm = () => { setFormData({ name: '', icon: '', color: '#FF6B6B' }); setEditingId(null); setShowForm(false) }
+  const resetForm = () => {
+    setFormData({
+      name: '', icon: '', color: '#FF6B6B',
+      gradientFrom: '#FF6B6B', gradientTo: '#C89EFF',
+      iconType: 'emoji', gifUrl: '', colorMode: 'solid',
+    })
+    setEditingId(null); setShowForm(false)
+  }
 
   const handleEdit = (badge: any) => {
-    setFormData({ name: badge.name, icon: badge.icon || '', color: badge.color })
+    setFormData({
+      name: badge.name, icon: badge.icon || '',
+      color: badge.color || '#FF6B6B',
+      gradientFrom: badge.gradientFrom || '#FF6B6B', gradientTo: badge.gradientTo || '#C89EFF',
+      iconType: (badge.iconType as 'emoji' | 'icon' | 'gif') || 'emoji',
+      gifUrl: badge.gifUrl || '',
+      colorMode: badge.gradientFrom ? 'gradient' : 'solid',
+    })
     setEditingId(badge.id); setShowForm(true)
   }
 
@@ -851,7 +876,15 @@ function BadgesTab() {
       const res = await fetch(url, {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: formData.name, icon: formData.icon || null, color: formData.color }),
+        body: JSON.stringify({
+          name: formData.name,
+          icon: formData.iconType === 'gif' ? null : (formData.icon || null),
+          color: formData.color,
+          gradientFrom: formData.colorMode === 'gradient' ? formData.gradientFrom : null,
+          gradientTo: formData.colorMode === 'gradient' ? formData.gradientTo : null,
+          iconType: formData.iconType,
+          gifUrl: formData.iconType === 'gif' ? (formData.gifUrl || null) : null,
+        }),
       })
       if (res.ok) { await fetchBadges(); resetForm() }
     } catch (error) { console.error('Failed to save badge:', error) }
@@ -862,55 +895,366 @@ function BadgesTab() {
     try { await fetch(`/api/badges/${id}`, { method: 'DELETE' }); await fetchBadges() } catch (error) { console.error('Failed to delete badge:', error) }
   }
 
+  // Badge preview renderer
+  const renderBadgePreview = (badge: { name: string; icon?: string | null; color: string; gradientFrom?: string | null; gradientTo?: string | null; iconType?: string; gifUrl?: string | null }, size: 'sm' | 'lg' = 'sm') => {
+    const isGradient = !!(badge.gradientFrom && badge.gradientTo)
+    const bgStyle = isGradient
+      ? { background: `linear-gradient(135deg, ${badge.gradientFrom}, ${badge.gradientTo})` }
+      : { background: badge.color }
+    const sizeClass = size === 'lg' ? 'px-4 py-2 text-sm gap-2' : 'px-2.5 py-1 text-[10px] gap-1'
+
+    return (
+      <span
+        className={`neu-badge-animated text-white font-black ${sizeClass}`}
+        style={bgStyle}
+      >
+        {badge.iconType === 'gif' && badge.gifUrl ? (
+          <span className="neu-badge-gif">
+            <img src={badge.gifUrl} alt="" className="w-4 h-4 object-contain" />
+          </span>
+        ) : badge.icon ? (
+          <span>{badge.icon}</span>
+        ) : null}
+        {badge.name}
+      </span>
+    )
+  }
+
+  const previewBadge = {
+    name: formData.name || 'Badge Preview',
+    icon: formData.iconType === 'gif' ? null : formData.icon,
+    color: formData.color,
+    gradientFrom: formData.colorMode === 'gradient' ? formData.gradientFrom : null,
+    gradientTo: formData.colorMode === 'gradient' ? formData.gradientTo : null,
+    iconType: formData.iconType,
+    gifUrl: formData.iconType === 'gif' ? formData.gifUrl : null,
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
-        <p className="text-sm text-gray-500">{badges.length} badge</p>
-        <button onClick={() => { resetForm(); setShowForm(true) }} className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors">
+        <p className="text-sm font-bold text-gray-500">{badges.length} badge</p>
+        <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-admin-btn-primary">
           <Plus className="w-4 h-4" /> Tambah Badge
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-gray-900">{editingId ? 'Edit Badge' : 'Tambah Badge'}</h3>
-            <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+        <div className="neu-admin-card p-6 mb-6">
+          <div className="flex items-center justify-between mb-5">
+            <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Badge' : 'Tambah Badge'}</h3>
+            <button onClick={resetForm} className="p-1.5 hover:bg-neu-red/20 rounded-lg border-2 border-[#1a1a1a]"><X className="w-5 h-5 text-[#1a1a1a]" /></button>
           </div>
-          <div className="flex gap-3 items-end flex-wrap">
-            <div className="w-20">
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Icon</label>
-              <input type="text" value={formData.icon} onChange={(e) => setFormData({ ...formData, icon: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="🔥" />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left: Form fields */}
+            <div className="space-y-4">
+              {/* Name */}
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Nama Badge *</label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="neu-admin-input"
+                  placeholder="Hot Deal, Terlaris, New..."
+                />
+              </div>
+
+              {/* Icon Type Selector */}
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-2 block">Tipe Icon</label>
+                <div className="flex gap-2">
+                  {[
+                    { id: 'emoji' as const, label: 'Emoji', icon: '😀' },
+                    { id: 'icon' as const, label: 'Icon URL', icon: '🖼️' },
+                    { id: 'gif' as const, label: 'GIF', icon: '🎬' },
+                  ].map((type) => (
+                    <button
+                      key={type.id}
+                      onClick={() => setFormData({ ...formData, iconType: type.id })}
+                      className={`flex-1 px-3 py-2.5 text-xs font-black border-3 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                        formData.iconType === type.id
+                          ? 'border-[#1a1a1a] bg-neu-yellow shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                          : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'
+                      }`}
+                    >
+                      <span>{type.icon}</span> {type.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Icon Input based on type */}
+              {formData.iconType === 'emoji' && (
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Emoji Icon</label>
+                  <input
+                    type="text"
+                    value={formData.icon}
+                    onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+                    className="neu-admin-input text-center text-xl"
+                    placeholder="🔥"
+                    style={{ maxWidth: '80px' }}
+                  />
+                  <p className="text-[10px] font-semibold text-gray-400 mt-1">Masukkan emoji (contoh: 🔥 ⭐ 🎉 💎)</p>
+                </div>
+              )}
+
+              {formData.iconType === 'icon' && (
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Icon URL</label>
+                  <input
+                    type="text"
+                    value={formData.icon}
+                    onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+                    className="neu-admin-input"
+                    placeholder="https://example.com/icon.png"
+                  />
+                </div>
+              )}
+
+              {formData.iconType === 'gif' && (
+                <div className="space-y-2">
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">GIF Animated Icon</label>
+                  <input
+                    type="text"
+                    value={formData.gifUrl}
+                    onChange={(e) => setFormData({ ...formData, gifUrl: e.target.value })}
+                    className="neu-admin-input"
+                    placeholder="https://example.com/animated-icon.gif"
+                  />
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 border-3 border-[#1a1a1a] rounded-xl text-xs font-bold cursor-pointer hover:bg-neu-yellow/20 shadow-[2px_2px_0_0_#1a1a1a] shrink-0">
+                    <Upload className="w-3.5 h-3.5" /> Upload GIF
+                    <input type="file" accept="image/gif,image/webp,image/png" className="hidden" onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const uploadForm = new FormData()
+                      uploadForm.append('file', file)
+                      try {
+                        const res = await fetch('/api/upload', { method: 'POST', body: uploadForm })
+                        if (res.ok) { const data = await res.json(); setFormData({ ...formData, gifUrl: data.url }) }
+                      } catch (error) { console.error('Upload error:', error) }
+                      e.target.value = ''
+                    }} />
+                  </label>
+                  {formData.gifUrl && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <img src={formData.gifUrl} alt="GIF preview" className="w-8 h-8 object-contain border-2 border-[#1a1a1a] rounded-lg" />
+                      <button onClick={() => setFormData({ ...formData, gifUrl: '' })} className="text-xs font-bold text-neu-red hover:underline">Hapus</button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Color Mode Selector */}
+              <div>
+                <label className="text-sm font-black text-[#1a1a1a] mb-2 block">Mode Warna</label>
+                <div className="flex gap-2">
+                  {[
+                    { id: 'solid' as const, label: 'Solid Color' },
+                    { id: 'gradient' as const, label: 'Gradient' },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      onClick={() => setFormData({ ...formData, colorMode: mode.id })}
+                      className={`flex-1 px-3 py-2.5 text-xs font-black border-3 rounded-xl transition-all ${
+                        formData.colorMode === mode.id
+                          ? 'border-[#1a1a1a] bg-neu-pink text-white shadow-[3px_3px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5'
+                          : 'border-[#1a1a1a] bg-white text-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Color Pickers */}
+              {formData.colorMode === 'solid' ? (
+                <div>
+                  <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Warna Badge</label>
+                  <div className="flex items-center gap-3">
+                    <input type="color" value={formData.color} onChange={(e) => setFormData({ ...formData, color: e.target.value })} className="neu-color-picker" />
+                    <input type="text" value={formData.color} onChange={(e) => setFormData({ ...formData, color: e.target.value })} className="neu-admin-input" style={{ maxWidth: '120px' }} />
+                    {/* Quick color presets */}
+                    <div className="flex gap-1.5">
+                      {['#FF6B6B', '#FF6B9D', '#C89EFF', '#6CB4EE', '#7CFF7C', '#FFE156', '#FFB347', '#1a1a1a'].map((c) => (
+                        <button
+                          key={c}
+                          onClick={() => setFormData({ ...formData, color: c })}
+                          className={`w-6 h-6 rounded-lg border-2 transition-all ${formData.color === c ? 'border-[#1a1a1a] scale-110' : 'border-[#1a1a1a]/30'}`}
+                          style={{ background: c }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Warna Awal (From)</label>
+                    <div className="flex items-center gap-3">
+                      <input type="color" value={formData.gradientFrom} onChange={(e) => setFormData({ ...formData, gradientFrom: e.target.value })} className="neu-color-picker" />
+                      <input type="text" value={formData.gradientFrom} onChange={(e) => setFormData({ ...formData, gradientFrom: e.target.value })} className="neu-admin-input" style={{ maxWidth: '120px' }} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-black text-[#1a1a1a] mb-1.5 block">Warna Akhir (To)</label>
+                    <div className="flex items-center gap-3">
+                      <input type="color" value={formData.gradientTo} onChange={(e) => setFormData({ ...formData, gradientTo: e.target.value })} className="neu-color-picker" />
+                      <input type="text" value={formData.gradientTo} onChange={(e) => setFormData({ ...formData, gradientTo: e.target.value })} className="neu-admin-input" style={{ maxWidth: '120px' }} />
+                    </div>
+                  </div>
+                  {/* Gradient presets */}
+                  <div>
+                    <label className="text-xs font-black text-[#1a1a1a] mb-1.5 block">Gradient Presets</label>
+                    <div className="flex gap-2 flex-wrap">
+                      {[
+                        { from: '#FF6B6B', to: '#FF6B9D', label: 'Red-Pink' },
+                        { from: '#6CB4EE', to: '#C89EFF', label: 'Blue-Purple' },
+                        { from: '#7CFF7C', to: '#6CB4EE', label: 'Green-Blue' },
+                        { from: '#FFE156', to: '#FFB347', label: 'Yellow-Orange' },
+                        { from: '#FF6B9D', to: '#C89EFF', label: 'Pink-Purple' },
+                        { from: '#FFB347', to: '#FF6B6B', label: 'Orange-Red' },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          onClick={() => setFormData({ ...formData, gradientFrom: preset.from, gradientTo: preset.to })}
+                          className="neu-gradient-preview w-14 cursor-pointer hover:scale-105 transition-transform"
+                          style={{ background: `linear-gradient(135deg, ${preset.from}, ${preset.to})` }}
+                          title={preset.label}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 pt-2">
+                <button onClick={handleSave} className="neu-admin-btn-save">
+                  <Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}
+                </button>
+                <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
+              </div>
             </div>
-            <div className="flex-1 min-w-[160px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Badge *</label>
-              <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Hot Deal" />
-            </div>
+
+            {/* Right: Live Preview */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Warna</label>
-              <input type="color" value={formData.color} onChange={(e) => setFormData({ ...formData, color: e.target.value })} className="w-10 h-10 border border-gray-300 rounded-lg cursor-pointer" />
+              <div className="neu-admin-card p-5 bg-neu-cream">
+                <h4 className="text-sm font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+                  <Eye className="w-4 h-4" /> Live Preview
+                </h4>
+
+                {/* Badge preview on product card mockup */}
+                <div className="bg-white border-3 border-[#1a1a1a] rounded-xl overflow-hidden shadow-[3px_3px_0_0_#1a1a1a]">
+                  {/* Product image mockup */}
+                  <div className="relative aspect-video bg-gradient-to-br from-neu-blue/30 to-neu-purple/30 flex items-center justify-center">
+                    <Package className="w-12 h-12 text-[#1a1a1a]/30" />
+                    {/* Badge overlay */}
+                    <div className="absolute top-2 right-2 flex flex-col gap-1">
+                      {renderBadgePreview(previewBadge, 'sm')}
+                    </div>
+                  </div>
+                  {/* Product info mockup */}
+                  <div className="p-3">
+                    <p className="text-sm font-black text-[#1a1a1a]">Contoh Produk</p>
+                    <p className="text-[10px] font-bold text-gray-500">Kategori</p>
+                  </div>
+                </div>
+
+                {/* Badge size preview */}
+                <div className="mt-4 space-y-3">
+                  <p className="text-xs font-black text-[#1a1a1a]">Ukuran Badge:</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {renderBadgePreview(previewBadge, 'sm')}
+                    {renderBadgePreview(previewBadge, 'lg')}
+                  </div>
+                </div>
+
+                {/* Color info */}
+                <div className="mt-4 space-y-2">
+                  <p className="text-xs font-black text-[#1a1a1a]">Detail Warna:</p>
+                  {formData.colorMode === 'solid' ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg border-2 border-[#1a1a1a]" style={{ background: formData.color }} />
+                      <span className="text-xs font-bold text-gray-600">{formData.color}</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="neu-gradient-preview w-full" style={{ background: `linear-gradient(135deg, ${formData.gradientFrom}, ${formData.gradientTo})` }} />
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded border-2 border-[#1a1a1a]" style={{ background: formData.gradientFrom }} />
+                        <span className="text-xs font-bold text-gray-600">{formData.gradientFrom}</span>
+                        <span className="text-xs text-gray-400">→</span>
+                        <div className="w-6 h-6 rounded border-2 border-[#1a1a1a]" style={{ background: formData.gradientTo }} />
+                        <span className="text-xs font-bold text-gray-600">{formData.gradientTo}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
-            <button onClick={resetForm} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      {/* Badge Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {badges.length === 0 ? (
-          <div className="col-span-full bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><Award className="w-8 h-8 text-gray-400" /></div>
-            <p className="text-base font-medium text-gray-700">Belum Ada Badge</p>
+          <div className="col-span-full neu-admin-card p-12 text-center">
+            <div className="w-16 h-16 bg-neu-pink/20 border-3 border-[#1a1a1a] rounded-full flex items-center justify-center mx-auto mb-3 shadow-[3px_3px_0_0_#1a1a1a]">
+              <Award className="w-8 h-8 text-neu-pink" />
+            </div>
+            <p className="text-base font-black text-[#1a1a1a]">Belum Ada Badge</p>
+            <p className="text-sm font-semibold text-gray-500 mt-1">Buat badge pertama untuk menandai produk Anda</p>
           </div>
         ) : (
           badges.map((badge) => (
-            <div key={badge.id} className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm relative group">
-              <button onClick={() => handleEdit(badge)} className="absolute top-2 right-8 p-1 opacity-0 group-hover:opacity-100 hover:bg-gray-100 rounded transition-all"><Pencil className="w-3.5 h-3.5 text-gray-400" /></button>
-              <button onClick={() => handleDelete(badge.id)} className="absolute top-2 right-2 p-1 opacity-0 group-hover:opacity-100 hover:bg-red-50 rounded transition-all"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-white" style={{ background: badge.color }}>{badge.icon} {badge.name}</span>
+            <div key={badge.id} className="neu-admin-card p-4 relative group hover:-translate-x-0.5 hover:-translate-y-0.5">
+              {/* Action buttons */}
+              <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <button onClick={() => handleEdit(badge)} className="p-1.5 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] transition-all">
+                  <Pencil className="w-3 h-3 text-[#1a1a1a]" />
+                </button>
+                <button onClick={() => handleDelete(badge.id)} className="p-1.5 bg-neu-red border-2 border-[#1a1a1a] rounded-lg shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a] transition-all">
+                  <Trash2 className="w-3 h-3 text-white" />
+                </button>
               </div>
-              <div className="w-8 h-8 rounded-lg" style={{ background: badge.color }} />
+
+              {/* Badge preview */}
+              <div className="flex items-center justify-center py-3 mb-3">
+                {renderBadgePreview(badge, 'lg')}
+              </div>
+
+              {/* Badge info */}
+              <div className="space-y-2">
+                <p className="text-sm font-black text-[#1a1a1a] text-center truncate">{badge.name}</p>
+
+                {/* Color/gradient indicator */}
+                <div className="flex items-center justify-center gap-1.5">
+                  {badge.gradientFrom && badge.gradientTo ? (
+                    <div className="neu-gradient-preview w-full h-4" style={{ background: `linear-gradient(135deg, ${badge.gradientFrom}, ${badge.gradientTo})` }} />
+                  ) : (
+                    <div className="w-full h-4 rounded-lg border-2 border-[#1a1a1a]" style={{ background: badge.color }} />
+                  )}
+                </div>
+
+                {/* Icon type indicator */}
+                <div className="flex items-center justify-center gap-1">
+                  <span className="text-[10px] font-black text-gray-500 uppercase">
+                    {badge.iconType === 'gif' ? '🎬 GIF' : badge.iconType === 'icon' ? '🖼️ Icon' : '😀 Emoji'}
+                  </span>
+                </div>
+
+                {/* GIF preview */}
+                {badge.iconType === 'gif' && badge.gifUrl && (
+                  <div className="flex justify-center mt-1">
+                    <img src={badge.gifUrl} alt="" className="w-6 h-6 object-contain border border-[#1a1a1a] rounded" />
+                  </div>
+                )}
+              </div>
             </div>
           ))
         )}
@@ -1397,51 +1741,51 @@ function BannersTab() {
     <div>
       <div className="flex items-center justify-between mb-5">
         <p className="text-sm text-gray-500">{banners.length} banner</p>
-        <button onClick={() => { resetForm(); setShowForm(true) }} className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors">
+        <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-admin-btn-primary">
           <Plus className="w-4 h-4" /> Tambah Banner
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+        <div className="neu-admin-card p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-gray-900">{editingId ? 'Edit Banner' : 'Tambah Banner'}</h3>
+            <h3 className="text-base font-black text-[#1a1a1a]">{editingId ? 'Edit Banner' : 'Tambah Banner'}</h3>
             <button onClick={resetForm} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
           </div>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Gambar Banner *</label>
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Gambar Banner *</label>
               <div className="flex gap-3 items-start">
-                <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="https://example.com/banner.png" /></div>
-                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border border-gray-300 rounded-lg text-sm cursor-pointer hover:bg-gray-50 shrink-0">
+                <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-admin-input" placeholder="https://example.com/banner.png" /></div>
+                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 border-3 border-[#1a1a1a] rounded-xl text-sm cursor-pointer hover:bg-neu-yellow/20 shrink-0 shadow-[2px_2px_0_0_#1a1a1a] font-bold">
                   <Upload className="w-4 h-4" /> Upload
                   <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload') } } catch (error) { console.error('Upload error:', error) } e.target.value = '' }} />
                 </label>
               </div>
               {formData.imageUrl && (
                 <div className="mt-3">
-                  <img src={formData.imageUrl} alt="Preview" className="w-full max-h-32 object-cover rounded-lg border border-gray-200" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  <img src={formData.imageUrl} alt="Preview" className="w-full max-h-32 object-cover rounded-lg border-2 border-[#1a1a1a]" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                   <button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs text-red-500 hover:underline mt-1">Hapus gambar</button>
                 </div>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Judul (opsional)</label>
-                <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="PROMO BESAR!" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Judul (opsional)</label>
+                <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="neu-admin-input" placeholder="PROMO BESAR!" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Link (opsional)</label>
-                <input type="text" value={formData.link} onChange={(e) => setFormData({ ...formData, link: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="https://example.com" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Link (opsional)</label>
+                <input type="text" value={formData.link} onChange={(e) => setFormData({ ...formData, link: e.target.value })} className="neu-admin-input" placeholder="https://example.com" />
               </div>
             </div>
             <div className="w-32">
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Urutan</label>
-              <input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" min={0} />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Urutan</label>
+              <input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="neu-admin-input" min={0} />
             </div>
             <div className="flex gap-3">
               <button onClick={handleSave} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button>
-              <button onClick={resetForm} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
+              <button onClick={resetForm} className="neu-admin-btn-cancel">Batal</button>
             </div>
           </div>
         </div>
@@ -1449,15 +1793,15 @@ function BannersTab() {
 
       <div className="space-y-3">
         {banners.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
+          <div className="neu-admin-card p-12 text-center">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><ImagePlus className="w-8 h-8 text-gray-400" /></div>
-            <p className="text-base font-medium text-gray-700">Belum Ada Banner</p>
+            <p className="text-base font-black text-[#1a1a1a]">Belum Ada Banner</p>
           </div>
         ) : (
           banners.map((banner) => (
-            <div key={banner.id} className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+            <div key={banner.id} className="neu-admin-card p-4">
               <div className="flex items-start gap-4">
-                <div className="w-24 h-14 rounded-lg border border-gray-200 overflow-hidden shrink-0 bg-gray-50">
+                <div className="w-24 h-14 rounded-lg border-2 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-50">
                   <img src={banner.imageUrl} alt={banner.title || 'Banner'} className="w-full h-full object-cover" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1518,25 +1862,25 @@ function ThemeTab() {
   return (
     <div className="space-y-6">
       {/* Mode Selection */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Mode Tampilan</h3>
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Mode Tampilan</h3>
         <div className="grid grid-cols-2 gap-4">
-          <button onClick={() => setFormData({ ...formData, themeMode: 'light' })} className={`p-4 rounded-xl border-2 text-center transition-all ${formData.themeMode === 'light' ? 'border-[#1a1a2e] bg-[#1a1a2e]/5' : 'border-gray-200 hover:border-gray-300'}`}>
+          <button onClick={() => setFormData({ ...formData, themeMode: 'light' })} className={`p-4 rounded-xl border-3 text-center transition-all ${formData.themeMode === 'light' ? 'border-[#1a1a1a] bg-neu-yellow shadow-[4px_4px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5' : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'}`}>
             <Sun className="w-8 h-8 mx-auto mb-2 text-amber-500" />
-            <p className="font-medium text-sm">Mode Siang</p>
-            <p className="text-xs text-gray-500 mt-1">Tampilan terang</p>
+            <p className="font-black text-sm">Mode Siang</p>
+            <p className="text-xs font-semibold text-gray-500 mt-1">Tampilan terang</p>
           </button>
-          <button onClick={() => setFormData({ ...formData, themeMode: 'dark' })} className={`p-4 rounded-xl border-2 text-center transition-all ${formData.themeMode === 'dark' ? 'border-[#1a1a2e] bg-[#1a1a2e]/5' : 'border-gray-200 hover:border-gray-300'}`}>
+          <button onClick={() => setFormData({ ...formData, themeMode: 'dark' })} className={`p-4 rounded-xl border-3 text-center transition-all ${formData.themeMode === 'dark' ? 'border-[#1a1a1a] bg-neu-purple shadow-[4px_4px_0_0_#1a1a1a] -translate-x-0.5 -translate-y-0.5 text-white' : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] hover:shadow-[3px_3px_0_0_#1a1a1a]'}`}>
             <Moon className="w-8 h-8 mx-auto mb-2 text-purple-500" />
-            <p className="font-medium text-sm">Mode Malam</p>
-            <p className="text-xs text-gray-500 mt-1">Tampilan gelap</p>
+            <p className="font-black text-sm">Mode Malam</p>
+            <p className="text-xs font-semibold text-gray-500 mt-1">Tampilan gelap</p>
           </button>
         </div>
       </div>
 
       {/* Color Settings */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Kustomisasi Warna</h3>
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Kustomisasi Warna</h3>
         <div className="space-y-5">
           {[
             { key: 'themePrimaryColor' as const, label: 'Warna Utama (Primary)', desc: 'Digunakan untuk tombol utama, tab aktif, dan marquee', presets: ['#FFE156', '#FF6B9D', '#7CFF7C', '#6CB4EE', '#FFB347', '#C89EFF'] },
@@ -1544,16 +1888,16 @@ function ThemeTab() {
             { key: 'themeAccentColor' as const, label: 'Warna Aksen', desc: 'Digunakan untuk tombol checkout dan elemen aksen', presets: ['#FF6B9D', '#FF6B6B', '#6CB4EE', '#7CFF7C', '#FFB347', '#C89EFF'] },
           ].map((item) => (
             <div key={item.key}>
-              <label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full border border-gray-200" style={{ background: formData[item.key] }} />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1 flex items-center gap-2">
+                <div className="w-4 h-4 rounded-full border-2 border-[#1a1a1a]" style={{ background: formData[item.key] }} />
                 {item.label}
               </label>
               <div className="flex gap-3 items-center">
-                <input type="color" value={formData[item.key]} onChange={(e) => setFormData({ ...formData, [item.key]: e.target.value })} className="w-10 h-10 border border-gray-300 rounded-lg cursor-pointer shrink-0" />
-                <input type="text" value={formData[item.key]} onChange={(e) => setFormData({ ...formData, [item.key]: e.target.value })} className="flex-1 px-3 py-2.5 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" />
+                <input type="color" value={formData[item.key]} onChange={(e) => setFormData({ ...formData, [item.key]: e.target.value })} className="neu-color-picker" />
+                <input type="text" value={formData[item.key]} onChange={(e) => setFormData({ ...formData, [item.key]: e.target.value })} className="neu-admin-input font-mono" />
                 <div className="flex gap-1 shrink-0">
                   {item.presets.map((c) => (
-                    <button key={c} onClick={() => setFormData({ ...formData, [item.key]: c })} className="w-7 h-7 rounded-lg border border-gray-200 hover:scale-110 transition-transform" style={{ background: c }} />
+                    <button key={c} onClick={() => setFormData({ ...formData, [item.key]: c })} className="w-7 h-7 rounded-lg border-2 border-[#1a1a1a] hover:scale-110 transition-transform" style={{ background: c }} />
                   ))}
                 </div>
               </div>
@@ -1564,8 +1908,8 @@ function ThemeTab() {
       </div>
 
       {/* Preview */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Preview Langsung</h3>
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Preview Langsung</h3>
         <div className="rounded-xl p-4 transition-all duration-300" style={previewStyle}>
           <div className="flex items-center gap-3 mb-3">
             <div className="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-xs" style={{ background: formData.themePrimaryColor, color: formData.themeMode === 'dark' ? '#1a1a1a' : '#1a1a1a' }}>DS</div>
@@ -1583,7 +1927,7 @@ function ThemeTab() {
       </div>
 
       {/* Save */}
-      <button onClick={handleSave} disabled={isSaving} className={`px-6 py-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-all ${saved ? 'bg-green-600 text-white' : isSaving ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#1a1a2e] text-white hover:bg-[#2a2a4e]'}`}>
+      <button onClick={handleSave} disabled={isSaving} className={`px-6 py-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-all ${saved ? 'bg-green-600 text-white' : isSaving ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'neu-admin-btn-primary hover:bg-[#2a2a4e]'}`}>
         {saved ? <><CheckCircle className="w-4 h-4" /> Tema Tersimpan!</> : isSaving ? <><div className="w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full animate-spin" /> Menyimpan...</> : <><Save className="w-4 h-4" /> Simpan Tema</>}
       </button>
     </div>
@@ -1621,40 +1965,40 @@ function SettingsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Informasi Toko</h3>
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Informasi Toko</h3>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Toko</label>
-            <input type="text" value={formData.siteName} onChange={(e) => setFormData({ ...formData, siteName: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Digital Store" />
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Nama Toko</label>
+            <input type="text" value={formData.siteName} onChange={(e) => setFormData({ ...formData, siteName: e.target.value })} className="neu-admin-input" placeholder="Digital Store" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5">Nomor WhatsApp</label>
-            <input type="text" value={formData.whatsappNumber} onChange={(e) => setFormData({ ...formData, whatsappNumber: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="6281234567890" />
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1.5">Nomor WhatsApp</label>
+            <input type="text" value={formData.whatsappNumber} onChange={(e) => setFormData({ ...formData, whatsappNumber: e.target.value })} className="neu-admin-input" placeholder="6281234567890" />
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Media Sosial</h3>
+      <div className="neu-admin-card p-6">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4">Media Sosial</h3>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Instagram</label>
-            <input type="text" value={formData.socialInstagram} onChange={(e) => setFormData({ ...formData, socialInstagram: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="@username" />
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Instagram</label>
+            <input type="text" value={formData.socialInstagram} onChange={(e) => setFormData({ ...formData, socialInstagram: e.target.value })} className="neu-admin-input" placeholder="@username" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Twitter</label>
-            <input type="text" value={formData.socialTwitter} onChange={(e) => setFormData({ ...formData, socialTwitter: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="@username" />
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Twitter</label>
+            <input type="text" value={formData.socialTwitter} onChange={(e) => setFormData({ ...formData, socialTwitter: e.target.value })} className="neu-admin-input" placeholder="@username" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Facebook</label>
-            <input type="text" value={formData.socialFacebook} onChange={(e) => setFormData({ ...formData, socialFacebook: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="username" />
+            <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Facebook</label>
+            <input type="text" value={formData.socialFacebook} onChange={(e) => setFormData({ ...formData, socialFacebook: e.target.value })} className="neu-admin-input" placeholder="username" />
           </div>
         </div>
       </div>
 
-      <button onClick={handleSave} disabled={isSaving} className={`px-6 py-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-all ${saved ? 'bg-green-600 text-white' : isSaving ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#1a1a2e] text-white hover:bg-[#2a2a4e]'}`}>
-        {saved ? <><CheckCircle className="w-4 h-4" /> Tersimpan!</> : isSaving ? <><div className="w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full animate-spin" /> Menyimpan...</> : <><Save className="w-4 h-4" /> Simpan Pengaturan</>}
+      <button onClick={handleSave} disabled={isSaving} className={`neu-admin-btn-save ${saved ? '!bg-neu-green' : isSaving ? '!bg-gray-300 cursor-not-allowed !text-gray-500' : ''}`}>
+        {saved ? <><CheckCircle className="w-4 h-4" /> Tersimpan!</> : isSaving ? <><div className="w-4 h-4 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" /> Menyimpan...</> : <><Save className="w-4 h-4" /> Simpan Pengaturan</>}
       </button>
     </div>
   )
@@ -1751,15 +2095,15 @@ function AccountStockTab() {
     <div>
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <div className="neu-admin-card p-4">
           <p className="text-sm text-gray-500">Total Stok</p>
           <p className="text-2xl font-bold text-gray-900">{allStocks.length}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <div className="neu-admin-card p-4">
           <p className="text-sm text-gray-500">Tersedia</p>
           <p className="text-2xl font-bold text-green-600">{totalAvailable}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <div className="neu-admin-card p-4">
           <p className="text-sm text-gray-500">Terpakai</p>
           <p className="text-2xl font-bold text-red-500">{totalUsed}</p>
         </div>
@@ -1770,7 +2114,7 @@ function AccountStockTab() {
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSelectedProduct(null)}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${!selectedProduct ? 'bg-[#1a1a2e] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${!selectedProduct ? 'neu-admin-btn-primary' : 'bg-white text-[#1a1a1a] border-3 border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] font-bold'}`}
           >
             Semua
           </button>
@@ -1778,7 +2122,7 @@ function AccountStockTab() {
             <button
               key={p.id}
               onClick={() => setSelectedProduct(p.id)}
-              className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${selectedProduct === p.id ? 'bg-[#1a1a2e] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+              className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${selectedProduct === p.id ? 'neu-admin-btn-primary' : 'bg-white text-[#1a1a1a] border-3 border-[#1a1a1a] shadow-[2px_2px_0_0_#1a1a1a] font-bold'}`}
             >
               {p.name}
             </button>
@@ -1786,7 +2130,7 @@ function AccountStockTab() {
         </div>
         <button
           onClick={() => { setAddFormData({ ...addFormData, productId: selectedProduct || (premiumProducts[0]?.id || '') }); setShowAddForm(true) }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a2e] text-white text-sm font-medium rounded-lg hover:bg-[#2a2a4e] transition-colors"
+          className="neu-admin-btn-primary"
         >
           <Plus className="w-4 h-4" /> Tambah Akun
         </button>
@@ -1794,38 +2138,38 @@ function AccountStockTab() {
 
       {/* Add form */}
       {showAddForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+        <div className="neu-admin-card p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-gray-900">Tambah Stok Akun</h3>
+            <h3 className="text-base font-black text-[#1a1a1a]">Tambah Stok Akun</h3>
             <button onClick={() => setShowAddForm(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
           </div>
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Produk Premium *</label>
-              <select value={addFormData.productId} onChange={(e) => setAddFormData({ ...addFormData, productId: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent">
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5">Produk Premium *</label>
+              <select value={addFormData.productId} onChange={(e) => setAddFormData({ ...addFormData, productId: e.target.value })} className="neu-admin-input">
                 <option value="">-- Pilih Produk --</option>
                 {premiumProducts.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
               </select>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Email *</label>
-                <input type="text" value={addFormData.email} onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="email@example.com" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Email *</label>
+                <input type="text" value={addFormData.email} onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })} className="neu-admin-input" placeholder="email@example.com" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1"><Key className="w-3.5 h-3.5" /> Password *</label>
-                <input type="text" value={addFormData.password} onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="password123" />
+                <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1"><Key className="w-3.5 h-3.5" /> Password *</label>
+                <input type="text" value={addFormData.password} onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })} className="neu-admin-input" placeholder="password123" />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1"><Info className="w-3.5 h-3.5" /> Info Tambahan (opsional)</label>
-              <input type="text" value={addFormData.info} onChange={(e) => setAddFormData({ ...addFormData, info: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a1a2e] focus:border-transparent" placeholder="Profile name, region, dll" />
+              <label className="text-sm font-black text-[#1a1a1a] mb-1.5 flex items-center gap-1"><Info className="w-3.5 h-3.5" /> Info Tambahan (opsional)</label>
+              <input type="text" value={addFormData.info} onChange={(e) => setAddFormData({ ...addFormData, info: e.target.value })} className="neu-admin-input" placeholder="Profile name, region, dll" />
             </div>
             <div className="flex gap-3">
               <button onClick={handleAddStock} disabled={addLoading} className="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1.5 disabled:opacity-50">
                 {addLoading ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Menyimpan...</> : <><Save className="w-4 h-4" /> Simpan</>}
               </button>
-              <button onClick={() => setShowAddForm(false)} className="px-5 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Batal</button>
+              <button onClick={() => setShowAddForm(false)} className="neu-admin-btn-cancel">Batal</button>
             </div>
           </div>
         </div>
@@ -1837,11 +2181,11 @@ function AccountStockTab() {
           <div className="w-8 h-8 border-2 border-[#1a1a2e] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filteredGrouped.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center shadow-sm">
+        <div className="neu-admin-card p-12 text-center">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
             <KeyRound className="w-8 h-8 text-gray-400" />
           </div>
-          <p className="text-base font-medium text-gray-700">Belum Ada Stok Akun</p>
+          <p className="text-base font-black text-[#1a1a1a]">Belum Ada Stok Akun</p>
           <p className="text-sm text-gray-400 mt-1">Tambahkan akun untuk produk premium Anda</p>
         </div>
       ) : (
@@ -1850,7 +2194,7 @@ function AccountStockTab() {
             const available = group.stocks.filter((s: AccountStockItem) => !s.isUsed).length
             const used = group.stocks.filter((s: AccountStockItem) => s.isUsed).length
             return (
-              <div key={group.product.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div key={group.product.id} className="neu-admin-card overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">

@@ -1,25 +1,27 @@
 ---
 Task ID: 1
-Agent: main
-Task: Fix Telegram Bot system - all commands, /start, polling stability, error handling
+Agent: Main Agent
+Task: Update font to Bricolage, redesign admin panel with neubrutalism, update badge system
 
 Work Log:
-- Read and analyzed all Telegram bot related files (mini-service, lib, API routes, admin tab)
-- Identified root causes: no .env file for bot service, no webhook cleanup, Markdown parsing errors, no error recovery, settings cache too long
-- Created .env file for bot service pointing to main DB
-- Completely rewrote mini-services/telegram-bot/index.ts with major improvements
-- Updated src/lib/telegram.ts with Markdown escaping and fallback to plain text
-- Updated API routes for better bot status and restart capability
-- Updated admin TelegramTab with restart button and settings reload
-- Started bot service and verified health check working
-- Verified main Next.js app running and responding
+- Changed font from Geist/Geist_Mono to Bricolage Grotesque in layout.tsx
+- Updated globals.css --font-sans and --font-mono to use --font-bricolage variable
+- Updated Prisma Badge schema with new fields: gradientFrom, gradientTo, iconType, gifUrl
+- Ran db:push to sync schema with database
+- Updated badge API routes (POST and PUT) to handle new fields
+- Updated Badge interface in Zustand store with new fields
+- Added comprehensive CSS animations in globals.css: badgeGlow, badgeFloat, badgeShimmer, neu-badge-animated, neu-badge-gradient, neu-badge-gif
+- Added admin-specific CSS: neu-sidebar-item, neu-admin-card, neu-admin-input, neu-admin-btn-primary/save/cancel/danger, neu-color-picker, neu-gradient-preview
+- Redesigned AdminDashboard sidebar with color-coded items (each tab has unique accent color)
+- Complete rewrite of BadgesTab with: icon type selector (emoji/icon URL/GIF), color mode selector (solid/gradient), dual color pickers for gradient, gradient presets, live preview panel, neubrutalism card styling
+- Updated ProductCard to render badges with gradient support and GIF icon support
+- Updated ProductDetail to render badges with gradient support and GIF icon support
+- Converted all admin tabs from generic gray styling to full neubrutalism: ProductsTab, OrdersTab, CategoriesTab, PaymentMethodsTab, BannersTab, ThemeTab, SettingsTab, AccountStockTab, UsersTab, TelegramTab
+- Updated admin layout background to neu-cream
 
 Stage Summary:
-- Bot service runs on port 3002 with health check
-- All commands fully implemented with Markdown escaping
-- Inline keyboard navigation with Menu Utama buttons
-- Webhook deletion on startup ensures getUpdates works
-- Bot auto-detects settings changes (15s cache, reload-settings endpoint)
-- Unrecognized commands get fallback response pointing to /start
-- Non-command messages that start with TRX- auto-check as transaction codes
-- Bot service can be restarted from admin panel via API
+- Font: Bricolage Grotesque is now the primary font across all pages (public + admin)
+- Badge System: Fully enhanced with gradient colors, icon types (emoji/icon/GIF), custom color picker, gradient presets, live preview
+- Admin Panel: Full neubrutalism UI with bold borders, hard shadows, modern color scheme, interactive sidebar with color-coded items
+- Badge display: Product cards and detail pages now render badges with gradient backgrounds, GIF animated icons, and hover animations
+- All changes lint-passed and API tested successfully
