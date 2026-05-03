@@ -8,6 +8,8 @@ export default function BannerCarousel() {
   const { banners } = useStore()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isTransitioning, setIsTransitioning] = useState(false)
+  const [touchStart, setTouchStart] = useState<number | null>(null)
+  const [touchEnd, setTouchEnd] = useState<number | null>(null)
 
   // Only show enabled banners
   const enabledBanners = banners.filter((b) => b.enabled)
@@ -37,12 +39,37 @@ export default function BannerCarousel() {
     return () => clearInterval(interval)
   }, [enabledBanners.length, goToNext])
 
+  // Touch/swipe support
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null)
+    setTouchStart(e.targetTouches[0].clientX)
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX)
+  }
+
+  const handleTouchEnd = () => {
+    if (!touchStart || !touchEnd) return
+    const distance = touchStart - touchEnd
+    const isLeftSwipe = distance > 50
+    const isRightSwipe = distance < -50
+
+    if (isLeftSwipe) goToNext()
+    if (isRightSwipe) goToPrev()
+  }
+
   if (enabledBanners.length === 0) return null
 
   return (
-    <div className="relative border-b-3 border-[#1a1a1a] overflow-hidden group">
-      {/* Banner slides */}
-      <div className="relative w-full" style={{ aspectRatio: '21/7' }}>
+    <div
+      className="relative overflow-hidden group select-none"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Banner slides - full width */}
+      <div className="relative w-full" style={{ aspectRatio: '16/7' }}>
         {enabledBanners.map((banner, index) => (
           <div
             key={banner.id}
@@ -58,21 +85,17 @@ export default function BannerCarousel() {
                 <img
                   src={banner.imageUrl}
                   alt={banner.title || `Banner ${index + 1}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-center"
+                  draggable={false}
                 />
               </a>
             ) : (
               <img
                 src={banner.imageUrl}
                 alt={banner.title || `Banner ${index + 1}`}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-center"
+                draggable={false}
               />
-            )}
-            {/* Title overlay */}
-            {banner.title && (
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4 sm:p-6">
-                <p className="text-white font-black text-lg sm:text-xl drop-shadow-lg">{banner.title}</p>
-              </div>
             )}
           </div>
         ))}
@@ -83,13 +106,13 @@ export default function BannerCarousel() {
         <>
           <button
             onClick={goToPrev}
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-neu-yellow z-20"
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-neu-yellow z-20 active:translate-y-[-50%] active:shadow-[1px_1px_0_0_#1a1a1a]"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             onClick={goToNext}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-neu-yellow z-20"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 border-3 border-[#1a1a1a] rounded-xl shadow-[3px_3px_0_0_#1a1a1a] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-neu-yellow z-20 active:translate-y-[-50%] active:shadow-[1px_1px_0_0_#1a1a1a]"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
