@@ -13,6 +13,8 @@ import {
   XCircle,
   AlertCircle,
   Loader2,
+  Download,
+  ExternalLink,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -32,6 +34,8 @@ function getStatusInfo(status: string) {
       return { label: 'Sudah Dibayar', color: 'bg-neu-blue text-white', icon: <CheckCircle className="w-5 h-5" /> }
     case 'processing':
       return { label: 'Sedang Diproses', color: 'bg-neu-orange text-[#1a1a1a]', icon: <Loader2 className="w-5 h-5" /> }
+    case 'success':
+      return { label: 'Selesai', color: 'bg-neu-green text-[#1a1a1a]', icon: <CheckCircle className="w-5 h-5" /> }
     case 'completed':
       return { label: 'Selesai', color: 'bg-neu-green text-[#1a1a1a]', icon: <CheckCircle className="w-5 h-5" /> }
     case 'cancelled':
@@ -69,6 +73,8 @@ export default function CekTransaksi() {
       setLoading(false)
     }
   }
+
+  const isDigitalProduct = result?.product?.type === 'digital'
 
   return (
     <div className="max-w-lg mx-auto px-4 py-8">
@@ -142,6 +148,47 @@ export default function CekTransaksi() {
               </div>
             </div>
 
+            {/* Download link - only for digital products with success status */}
+            {result.downloadLink && (
+              <div className="bg-neu-green/15 border-3 border-neu-green rounded-xl p-5 text-center">
+                <div className="w-14 h-14 bg-neu-green border-3 border-[#1a1a1a] rounded-full flex items-center justify-center mx-auto shadow-[3px_3px_0_0_#1a1a1a] mb-3">
+                  <Download className="w-7 h-7 text-[#1a1a1a]" />
+                </div>
+                <p className="font-black text-lg">Link Download Tersedia!</p>
+                <p className="text-xs text-muted-foreground font-semibold mt-1 mb-4">
+                  Pembayaran telah dikonfirmasi. Klik tombol di bawah untuk mengunduh produk digital Anda.
+                </p>
+                <a
+                  href={result.downloadLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="neu-btn-green px-6 py-3 flex items-center justify-center gap-2 w-full"
+                >
+                  <Download className="w-5 h-5" />
+                  Download Produk
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+            )}
+
+            {/* Digital product but not yet approved */}
+            {isDigitalProduct && result.status !== 'success' && result.status !== 'completed' && (
+              <div className="bg-neu-yellow/15 border-2 border-neu-yellow rounded-xl p-4 flex items-start gap-3">
+                <Download className="w-5 h-5 text-neu-orange shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-black text-sm">Produk Digital</p>
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                    {result.status === 'pending' 
+                      ? 'Link download akan tersedia setelah pembayaran dikonfirmasi oleh admin.'
+                      : result.status === 'processing'
+                      ? 'Pesanan sedang diproses. Link download akan tersedia setelah admin menyetujui pesanan Anda.'
+                      : 'Link download akan tersedia setelah transaksi disetujui.'
+                    }
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Transaction details */}
             <div className="neu-card-static p-5 space-y-4">
               {/* Transaction code */}
@@ -175,6 +222,11 @@ export default function CekTransaksi() {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-muted-foreground">Produk</p>
                   <p className="font-black truncate">{result.product?.name || 'Produk tidak ditemukan'}</p>
+                  {result.product?.type === 'digital' && (
+                    <span className="neu-badge bg-neu-blue text-white text-[9px] mt-0.5">
+                      <Download className="w-2.5 h-2.5" /> Digital
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -211,7 +263,10 @@ export default function CekTransaksi() {
             <div className="bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground" />
               <p className="text-xs font-semibold text-muted-foreground">
-                Jika ada pertanyaan tentang pesanan Anda, silakan hubungi admin melalui WhatsApp dengan menyertakan kode transaksi.
+                {isDigitalProduct 
+                  ? 'Untuk produk digital, link download hanya akan muncul setelah admin menyetujui transaksi Anda. Hubungi admin melalui WhatsApp jika ada pertanyaan.'
+                  : 'Jika ada pertanyaan tentang pesanan Anda, silakan hubungi admin melalui WhatsApp dengan menyertakan kode transaksi.'
+                }
               </p>
             </div>
           </div>

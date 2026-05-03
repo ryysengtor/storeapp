@@ -32,6 +32,8 @@ model Product {
   description String?
   usage       String?
   imageUrl    String?
+  type        String        @default("premium") // "premium" or "digital"
+  downloadUrl String?       // Only for digital products - link/file for download
   categoryId  String?
   category    Category?     @relation(fields: [categoryId], references: [id])
   badges      ProductBadge[]

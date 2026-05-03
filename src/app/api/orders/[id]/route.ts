@@ -25,7 +25,7 @@ export async function PUT(
       )
     }
 
-    const validStatuses = ['pending', 'paid', 'processing', 'completed', 'cancelled']
+    const validStatuses = ['pending', 'paid', 'processing', 'success', 'cancelled']
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
         { error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` },

@@ -1,31 +1,38 @@
 ---
 Task ID: 1
 Agent: Main Agent
-Task: Add Theme Settings, Banner Carousel, and Transaction Check features
+Task: Add digital products feature separate from premium app products
 
 Work Log:
-- Added Banner model to Prisma schema with imageUrl, title, link, order, enabled fields
-- Ran db:push to sync schema to SQLite database
-- Created /api/banners route.ts (GET all, POST create)
-- Created /api/banners/[id]/route.ts (GET, PUT, DELETE)
-- Created /api/orders/check/route.ts (GET with code query param)
-- Updated /api/settings/route.ts to accept themeMode, themePrimaryColor, themeBackgroundColor, themeAccentColor keys
-- Updated /api/seed/route.ts to clear Banner table and add default theme settings
-- Inserted default theme settings into existing database
-- Updated Zustand store with Banner interface, banners state, fetchBanners action, cek-transaksi ViewType, and theme-related Settings fields
-- Created ThemeProvider component that reads theme settings and applies CSS custom properties + dark mode class
-- Created BannerCarousel component with auto-slide (5s interval), dot indicators, prev/next arrows on hover, smooth CSS transitions, responsive design
-- Created CekTransaksi component with transaction code input, status display (pending/paid/processing/completed/cancelled), product/variant/buyer details
-- Updated AdminPanel with two new tabs: Theme tab (mode toggle, color pickers with presets, live preview) and Banner tab (CRUD with image upload/URL, enable/disable, ordering)
-- Updated globals.css with dark mode CSS variable overrides, CSS custom properties for theme colors (--theme-primary, --theme-bg, --theme-accent, etc.), and theme-aware neubrutalism utility classes
-- Updated page.tsx to include ThemeProvider, BannerCarousel, CekTransaksi view, and fetchBanners
-- Updated StoreHeader with "Cek Transaksi" button using Search icon
-- Updated StoreFooter with "Cek Status Transaksi" quick link
-- Updated MarqueeBanner to use theme CSS variables instead of hardcoded colors
-- Build: `next build` completed successfully with all 18 API routes
-- Lint: `bun run lint` passes with zero errors
+- Analyzed existing codebase: Prisma schema, API routes, store, AdminPanel, ProductList, ProductCard, ProductDetail, CekTransaksi
+- Updated Prisma schema: Added `type` (default "premium") and `downloadUrl` fields to Product model
+- Ran `db:push` to sync schema changes
+- Updated Zustand store: Added `type` and `downloadUrl` to Product interface
+- Updated products API routes (POST and PUT) to handle `type` and `downloadUrl` fields
+- Updated orders/check API to include download link when product is digital AND status is "success"
+- Updated orders API to include product type and downloadUrl in enriched data
+- Updated order status validation to include "success" status (instead of "completed")
+- Rewrote AdminPanel.tsx (delegated to subagent):
+  - ProductsTab split into Premium/Digital sub-tabs
+  - Type selector in product form
+  - Download URL field for digital products
+  - OrdersTab with proper status management (pending → processing → success)
+  - Status action buttons (Proses, Sukses, Batal)
+  - Product type indicator on orders
+  - Download link active indicator for digital product orders
+- Rewrote ProductList.tsx: Separate sections for Premium Apps and Digital Products
+- Rewrote ProductCard.tsx: Digital product badge overlay
+- Rewrote ProductDetail.tsx: Digital product info notice, checkout message about download
+- Rewrote CekTransaksi.tsx: Download link display when status is "success", digital product info for pending/processing
+- Updated seed route with 3 sample digital products
+- Manually seeded digital products into database
 
 Stage Summary:
-- Theme Settings: Admin can toggle light/dark mode, customize primary/background/accent colors with color picker + preset swatches, live preview in admin panel, changes auto-apply via CSS custom properties
-- Banner Carousel: Admin can add multiple banners with image URL/upload, title, link, order, enable/disable toggle; carousel auto-slides every 5s with smooth transitions, dot indicators, prev/next arrows on hover
-- Transaction Check: Users can check transaction status via "Cek Transaksi" button in header/footer; enter TRX-XXXXXXXX code to see order details including buyer name, product, variant, payment method, status with colored badges
+- Product model now supports `type` (premium/digital) and `downloadUrl` fields
+- Storefront shows products in two separate sections: "Aplikasi Premium" and "Produk Digital"
+- Admin panel has sub-tabs for managing each product type separately
+- Digital product checkout flow: user checks out → admin processes → admin marks success → user gets download link in Cek Transaksi
+- Order status flow: pending → processing → success (with cancel option at each step)
+- Download link only visible to user when order status is "success" for digital products
+- All 9 products seeded: 6 premium + 3 digital
+- Lint: No errors

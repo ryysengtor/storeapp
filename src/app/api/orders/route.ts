@@ -26,7 +26,7 @@ export async function GET() {
       orders.map(async (order) => {
         const product = await db.product.findUnique({
           where: { id: order.productId },
-          select: { id: true, name: true, imageUrl: true },
+          select: { id: true, name: true, imageUrl: true, type: true, downloadUrl: true },
         })
         const variant = await db.variant.findUnique({
           where: { id: order.variantId },

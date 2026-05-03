@@ -44,7 +44,7 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    const { name, description, usage, imageUrl, categoryId, badges, variants } = body
+    const { name, description, usage, imageUrl, type, downloadUrl, categoryId, badges, variants } = body
 
     const existing = await db.product.findUnique({ where: { id } })
     if (!existing) {
@@ -66,6 +66,8 @@ export async function PUT(
         description: description !== undefined ? description : existing.description,
         usage: usage !== undefined ? usage : existing.usage,
         imageUrl: imageUrl !== undefined ? imageUrl : existing.imageUrl,
+        type: type !== undefined ? type : existing.type,
+        downloadUrl: downloadUrl !== undefined ? downloadUrl : existing.downloadUrl,
         categoryId: categoryId !== undefined ? categoryId : existing.categoryId,
         badges: badges?.length
           ? {

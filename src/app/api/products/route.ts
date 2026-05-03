@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { name, description, usage, imageUrl, categoryId, badges, variants } = body
+    const { name, description, usage, imageUrl, type, downloadUrl, categoryId, badges, variants } = body
 
     if (!name) {
       return NextResponse.json(
@@ -44,6 +44,8 @@ export async function POST(request: Request) {
         description: description || null,
         usage: usage || null,
         imageUrl: imageUrl || null,
+        type: type || 'premium',
+        downloadUrl: downloadUrl || null,
         categoryId: categoryId || null,
         badges: badges?.length
           ? {

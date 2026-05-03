@@ -3,7 +3,7 @@
 import { useStore } from '@/lib/store'
 import { useMemo, useEffect } from 'react'
 import ProductCard from './ProductCard'
-import { Search, Sparkles, TrendingUp, X } from 'lucide-react'
+import { Search, Sparkles, TrendingUp, X, Download, Smartphone } from 'lucide-react'
 
 function ProductSkeleton() {
   return (
@@ -23,6 +23,40 @@ export default function ProductList({ initialized }: { initialized: boolean }) {
   useEffect(() => {
     fetchCategories()
   }, [])
+
+  const premiumProducts = useMemo(() => {
+    let filtered = products.filter((p) => p.type === 'premium' || !p.type)
+
+    if (activeCategory) {
+      filtered = filtered.filter((p) => p.categoryId === activeCategory)
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      filtered = filtered.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q)
+      )
+    }
+
+    return filtered
+  }, [products, activeCategory, searchQuery])
+
+  const digitalProducts = useMemo(() => {
+    let filtered = products.filter((p) => p.type === 'digital')
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      filtered = filtered.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q)
+      )
+    }
+
+    return filtered
+  }, [products, searchQuery])
 
   const filteredProducts = useMemo(() => {
     let filtered = products
@@ -57,10 +91,10 @@ export default function ProductList({ initialized }: { initialized: boolean }) {
             <span className="neu-badge bg-neu-pink text-white text-sm">NEW</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black leading-tight">
-            Akun Premium <span className="text-neu-pink">Terpercaya</span>
+            Akun Premium & <span className="text-neu-pink">Produk Digital</span>
           </h2>
           <p className="text-sm sm:text-base font-semibold text-muted-foreground mt-2 max-w-md">
-            Dapatkan akses premium untuk aplikasi favoritmu dengan harga terjangkau. Aman, cepat, dan legal!
+            Dapatkan akses premium untuk aplikasi favoritmu dan produk digital berkualitas. Aman, cepat, dan legal!
           </p>
         </div>
       </div>
@@ -71,7 +105,7 @@ export default function ProductList({ initialized }: { initialized: boolean }) {
           <Search className="w-5 h-5 text-muted-foreground shrink-0" />
           <input
             type="text"
-            placeholder="Cari produk premium..."
+            placeholder="Cari produk..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full outline-none bg-transparent font-semibold text-sm placeholder:text-muted-foreground"
@@ -138,26 +172,54 @@ export default function ProductList({ initialized }: { initialized: boolean }) {
             </div>
           )}
 
-          {/* All Products */}
-          <div className="mb-4">
-            <h3 className="text-lg font-black mb-4">
-              {activeCategory || searchQuery ? 'Hasil Pencarian' : 'Semua Produk'}
-            </h3>
-          </div>
+          {/* Premium App Products Section */}
+          {premiumProducts.length > 0 && (
+            <div className="mb-8">
+              <div className="flex items-center gap-2 mb-4">
+                <Smartphone className="w-5 h-5 text-neu-pink" />
+                <h3 className="text-lg font-black">
+                  {activeCategory || searchQuery ? 'Produk Aplikasi Premium' : 'Aplikasi Premium'}
+                </h3>
+                <span className="neu-badge bg-neu-yellow text-[#1a1a1a] text-[10px]">
+                  {premiumProducts.length} produk
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {premiumProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
+          )}
 
-          {filteredProducts.length === 0 ? (
+          {/* Digital Products Section */}
+          {digitalProducts.length > 0 && (
+            <div className="mb-8">
+              <div className="flex items-center gap-2 mb-4">
+                <Download className="w-5 h-5 text-neu-blue" />
+                <h3 className="text-lg font-black">
+                  {searchQuery ? 'Produk Digital' : 'Produk Digital'}
+                </h3>
+                <span className="neu-badge bg-neu-blue text-white text-[10px]">
+                  {digitalProducts.length} produk
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {digitalProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Empty state */}
+          {premiumProducts.length === 0 && digitalProducts.length === 0 && (
             <div className="neu-card-static p-12 text-center">
               <p className="text-5xl mb-4">🔍</p>
               <p className="text-xl font-black">Produk Tidak Ditemukan</p>
               <p className="text-sm text-muted-foreground font-semibold mt-2">
                 Coba ubah kata kunci atau filter kategori
               </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
             </div>
           )}
         </>

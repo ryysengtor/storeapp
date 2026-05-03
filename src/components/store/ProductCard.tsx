@@ -1,6 +1,7 @@
 'use client'
 
 import { useStore } from '@/lib/store'
+import { Download } from 'lucide-react'
 
 function getProductColor(name: string): string {
   const lower = name.toLowerCase()
@@ -35,8 +36,9 @@ function formatPrice(price: number): string {
 
 export default function ProductCard({ product }: { product: any }) {
   const { setSelectedProductId, setCurrentView } = useStore()
-  const color = getProductColor(product.name)
-  const icon = getProductIcon(product.name)
+  const isDigital = product.type === 'digital'
+  const color = isDigital ? '#6CB4EE' : getProductColor(product.name)
+  const icon = isDigital ? '💾' : getProductIcon(product.name)
   const minPrice = product.variants?.length
     ? Math.min(...product.variants.map((v: any) => v.price))
     : 0
@@ -67,6 +69,15 @@ export default function ProductCard({ product }: { product: any }) {
             <span className="text-6xl sm:text-7xl drop-shadow-lg group-hover:scale-110 transition-transform duration-300">
               {icon}
             </span>
+          )}
+
+          {/* Product type badge - top left */}
+          {isDigital && (
+            <div className="absolute top-2 left-2 z-10">
+              <span className="neu-badge bg-neu-blue text-white text-[10px] flex items-center gap-1">
+                <Download className="w-3 h-3" /> Digital
+              </span>
+            </div>
           )}
 
           {/* Badges - top right */}

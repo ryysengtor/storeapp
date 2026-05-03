@@ -43,6 +43,8 @@ interface Product {
   description: string | null
   usage: string | null
   imageUrl: string | null
+  type: string // "premium" or "digital"
+  downloadUrl: string | null
   categoryId: string | null
   category: Category | null
   badges: { badge: Badge }[]

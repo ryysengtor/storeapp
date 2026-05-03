@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 
     const product = await db.product.findUnique({
       where: { id: order.productId },
-      select: { id: true, name: true, imageUrl: true },
+      select: { id: true, name: true, imageUrl: true, type: true, downloadUrl: true },
     })
 
     const variant = await db.variant.findUnique({
@@ -34,10 +34,21 @@ export async function GET(request: Request) {
       select: { id: true, name: true, duration: true, price: true },
     })
 
+    // Only include download link if product is digital AND status is "success"
+    const isDigitalProduct = product?.type === 'digital'
+    const isOrderSuccess = order.status === 'success'
+    const downloadLink = (isDigitalProduct && isOrderSuccess && product?.downloadUrl) ? product.downloadUrl : null
+
     return NextResponse.json({
       ...order,
-      product,
+      product: product ? {
+        id: product.id,
+        name: product.name,
+        imageUrl: product.imageUrl,
+        type: product.type,
+      } : null,
       variant,
+      downloadLink,
     })
   } catch (error) {
     console.error('Failed to check order status:', error)

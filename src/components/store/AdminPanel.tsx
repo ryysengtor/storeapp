@@ -30,6 +30,8 @@ import {
   Sun,
   Moon,
   CheckCircle,
+  Download,
+  Monitor,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -99,6 +101,393 @@ export default function AdminPanel() {
       {activeTab === 'banners' && <BannersTab />}
       {activeTab === 'theme' && <ThemeTab />}
       {activeTab === 'settings' && <SettingsTab />}
+    </div>
+  )
+}
+
+// ============= PRODUCTS TAB =============
+function ProductsTab() {
+  const { products, fetchProducts, categories, badges, fetchCategories, fetchBadges } = useStore()
+  const [activeSubTab, setActiveSubTab] = useState<'premium' | 'digital'>('premium')
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [formData, setFormData] = useState({
+    name: '', description: '', usage: '', imageUrl: '', categoryId: '', selectedBadges: [] as string[],
+    type: 'premium' as 'premium' | 'digital', downloadUrl: '',
+    variants: [{ name: '', duration: 1, price: 0 }],
+  })
+
+  useEffect(() => { fetchCategories(); fetchBadges() }, [])
+
+  const resetForm = () => {
+    setFormData({ name: '', description: '', usage: '', imageUrl: '', categoryId: '', selectedBadges: [], type: 'premium', downloadUrl: '', variants: [{ name: '', duration: 1, price: 0 }] })
+    setEditingId(null); setShowForm(false)
+  }
+
+  const handleEdit = (product: any) => {
+    setFormData({
+      name: product.name, description: product.description || '', usage: product.usage || '', imageUrl: product.imageUrl || '',
+      categoryId: product.categoryId || '', selectedBadges: product.badges?.map((pb: any) => pb.badge.id) || [],
+      type: product.type || 'premium', downloadUrl: product.downloadUrl || '',
+      variants: product.variants?.length ? product.variants.map((v: any) => ({ name: v.name, duration: v.duration, price: v.price })) : [{ name: '', duration: 1, price: 0 }],
+    })
+    setEditingId(product.id); setShowForm(true)
+  }
+
+  const handleSave = async () => {
+    if (!formData.name) return
+    try {
+      const url = editingId ? `/api/products/${editingId}` : '/api/products'
+      const res = await fetch(url, {
+        method: editingId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name, description: formData.description || null, usage: formData.usage || null, imageUrl: formData.imageUrl || null,
+          categoryId: formData.categoryId || null, badges: formData.selectedBadges,
+          type: formData.type, downloadUrl: formData.type === 'digital' ? (formData.downloadUrl || null) : null,
+          variants: formData.variants.filter((v) => v.name),
+        }),
+      })
+      if (res.ok) { await fetchProducts(); resetForm() }
+    } catch (error) { console.error('Failed to save product:', error) }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Yakin ingin menghapus produk ini?')) return
+    try { await fetch(`/api/products/${id}`, { method: 'DELETE' }); await fetchProducts() } catch (error) { console.error('Failed to delete product:', error) }
+  }
+
+  const addVariant = () => setFormData({ ...formData, variants: [...formData.variants, { name: '', duration: 1, price: 0 }] })
+  const removeVariant = (index: number) => setFormData({ ...formData, variants: formData.variants.filter((_, i) => i !== index) })
+  const updateVariant = (index: number, field: string, value: any) => { const updated = [...formData.variants]; updated[index] = { ...updated[index], [field]: value }; setFormData({ ...formData, variants: updated }) }
+  const toggleBadge = (badgeId: string) => { const selected = formData.selectedBadges.includes(badgeId) ? formData.selectedBadges.filter((id) => id !== badgeId) : [...formData.selectedBadges, badgeId]; setFormData({ ...formData, selectedBadges: selected }) }
+
+  const filteredProducts = products.filter((p) => p.type === activeSubTab)
+
+  const subTabs = [
+    { id: 'premium' as const, label: '📱 Aplikasi Premium', icon: <Package className="w-4 h-4" /> },
+    { id: 'digital' as const, label: '💾 Produk Digital', icon: <Monitor className="w-4 h-4" /> },
+  ]
+
+  return (
+    <div>
+      {/* Sub-tabs for product type */}
+      <div className="flex gap-2 mb-5">
+        {subTabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveSubTab(tab.id)}
+            className={`shrink-0 px-4 py-2.5 text-sm flex items-center gap-2 ${
+              activeSubTab === tab.id ? 'neu-tab-active' : 'neu-tab-inactive'
+            }`}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <button onClick={() => { resetForm(); setFormData((prev) => ({ ...prev, type: activeSubTab })); setShowForm(true) }} className="neu-btn px-4 py-2.5 text-sm flex items-center gap-2 mb-5">
+        <Plus className="w-4 h-4" /> Tambah {activeSubTab === 'premium' ? 'Aplikasi Premium' : 'Produk Digital'}
+      </button>
+
+      {showForm && (
+        <div className="neu-card-static p-5 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-black text-lg">{editingId ? '✏️ Edit Produk' : '➕ Tambah Produk'}</h3>
+            <button onClick={resetForm} className="p-1"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div><label className="text-sm font-black mb-1.5 block">Nama Produk *</label><input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="YouTube Premium" /></div>
+              <div><label className="text-sm font-black mb-1.5 block">Kategori</label><select value={formData.categoryId} onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold"><option value="">-- Pilih Kategori --</option>{categories.map((cat) => (<option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>))}</select></div>
+            </div>
+
+            {/* Type selector */}
+            <div>
+              <label className="text-sm font-black mb-1.5 block">Tipe Produk</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, type: 'premium', downloadUrl: '' })}
+                  className={`p-3 border-3 rounded-xl text-center transition-all flex items-center justify-center gap-2 ${
+                    formData.type === 'premium'
+                      ? 'border-[#1a1a1a] bg-neu-yellow shadow-[4px_4px_0_0_#1a1a1a]'
+                      : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <Package className="w-5 h-5" />
+                  <div className="text-left">
+                    <p className="font-black text-sm">Aplikasi Premium</p>
+                    <p className="text-[10px] font-bold text-muted-foreground">Akun/layanan premium</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, type: 'digital' })}
+                  className={`p-3 border-3 rounded-xl text-center transition-all flex items-center justify-center gap-2 ${
+                    formData.type === 'digital'
+                      ? 'border-[#1a1a1a] bg-neu-yellow shadow-[4px_4px_0_0_#1a1a1a]'
+                      : 'border-[#1a1a1a] bg-white shadow-[2px_2px_0_0_#1a1a1a] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <Monitor className="w-5 h-5" />
+                  <div className="text-left">
+                    <p className="font-black text-sm">Produk Digital</p>
+                    <p className="text-[10px] font-bold text-muted-foreground">File download/link</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Download URL field - only for digital products */}
+            {formData.type === 'digital' && (
+              <div>
+                <label className="text-sm font-black mb-1.5 flex items-center gap-2">
+                  <Download className="w-4 h-4" /> Link Download File
+                </label>
+                <input
+                  type="text"
+                  value={formData.downloadUrl}
+                  onChange={(e) => setFormData({ ...formData, downloadUrl: e.target.value })}
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
+                  placeholder="https://drive.google.com/file/d/xxx atau link download lainnya"
+                />
+                <p className="text-[10px] font-bold text-muted-foreground mt-1">Link file download yang akan diberikan setelah transaksi disetujui</p>
+              </div>
+            )}
+
+            <div><label className="text-sm font-black mb-1.5 block">Deskripsi</label><textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[80px] resize-y" placeholder="Deskripsi lengkap produk..." /></div>
+            <div><label className="text-sm font-black mb-1.5 block">Cara Penggunaan</label><textarea value={formData.usage} onChange={(e) => setFormData({ ...formData, usage: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[60px] resize-y" placeholder="Cara penggunaan produk..." /></div>
+            <div>
+              <label className="text-sm font-black mb-1.5 flex items-center gap-2"><ImageIcon className="w-4 h-4" /> Gambar Produk</label>
+              <div className="flex gap-3 items-start">
+                <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/image.png" /><p className="text-[10px] font-bold text-muted-foreground mt-1">Masukkan URL gambar atau upload file</p></div>
+                <label className="neu-btn px-3 py-2.5 text-xs flex items-center gap-2 cursor-pointer shrink-0"><Upload className="w-3.5 h-3.5" /> Upload<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload gambar') } } catch (error) { console.error('Upload error:', error); alert('Gagal upload gambar') } e.target.value = '' }} /></label>
+              </div>
+              {formData.imageUrl && (
+                <div className="mt-3 flex items-start gap-3">
+                  <div className="w-20 h-20 rounded-xl border-3 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-100"><img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} /></div>
+                  <div className="flex-1 min-w-0"><p className="text-xs font-bold text-muted-foreground truncate">{formData.imageUrl}</p><button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs font-bold text-red-500 hover:underline mt-1">Hapus gambar</button></div>
+                </div>
+              )}
+            </div>
+            <div><label className="text-sm font-black mb-2 block">Badge Produk</label><div className="flex flex-wrap gap-2">{badges.map((badge) => (<button key={badge.id} onClick={() => toggleBadge(badge.id)} className={`neu-badge cursor-pointer transition-all ${formData.selectedBadges.includes(badge.id) ? 'opacity-100' : 'opacity-50'}`} style={{ background: badge.color, color: 'white' }}>{badge.icon} {badge.name} {formData.selectedBadges.includes(badge.id) && ' ✓'}</button>))}</div></div>
+
+            {/* Variants - only show for premium products */}
+            {formData.type === 'premium' && (
+              <div>
+                <div className="flex items-center justify-between mb-2"><label className="text-sm font-black">Varian Produk</label><button onClick={addVariant} className="neu-btn px-3 py-1 text-xs flex items-center gap-1"><Plus className="w-3 h-3" /> Tambah Varian</button></div>
+                <div className="space-y-3">{formData.variants.map((variant, index) => (<div key={index} className="flex gap-2 items-start"><div className="flex-1"><input type="text" value={variant.name} onChange={(e) => updateVariant(index, 'name', e.target.value)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="1 Bulan" /></div><div className="w-20"><input type="number" value={variant.duration} onChange={(e) => updateVariant(index, 'duration', parseInt(e.target.value) || 0)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="1" /></div><div className="w-36"><input type="number" value={variant.price || ''} onChange={(e) => updateVariant(index, 'price', parseInt(e.target.value) || 0)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="25000" /></div>{formData.variants.length > 1 && (<button onClick={() => removeVariant(index)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button>)}</div>))}</div>
+                <div className="flex gap-4 mt-2 text-xs font-bold text-muted-foreground"><span className="flex-1">Nama Varian</span><span className="w-20">Durasi (bln)</span><span className="w-36">Harga (Rp)</span><span className="w-8"></span></div>
+              </div>
+            )}
+
+            {/* Price for digital products */}
+            {formData.type === 'digital' && (
+              <div>
+                <label className="text-sm font-black mb-1.5 block">Harga (Rp)</label>
+                <input
+                  type="number"
+                  value={formData.variants[0]?.price || ''}
+                  onChange={(e) => {
+                    const updated = [...formData.variants]
+                    updated[0] = { name: 'Digital', duration: 0, price: parseInt(e.target.value) || 0 }
+                    setFormData({ ...formData, variants: updated })
+                  }}
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
+                  placeholder="50000"
+                />
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-2"><button onClick={handleSave} className="neu-btn-green px-6 py-2.5 flex items-center gap-2"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button><button onClick={resetForm} className="neu-btn-outline px-6 py-2.5">Batal</button></div>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {filteredProducts.length === 0 ? (
+          <div className="neu-card-static p-8 text-center">
+            <p className="text-4xl mb-3">{activeSubTab === 'premium' ? '📱' : '💾'}</p>
+            <p className="font-black text-lg">Belum Ada {activeSubTab === 'premium' ? 'Aplikasi Premium' : 'Produk Digital'}</p>
+            <p className="text-sm text-muted-foreground font-semibold mt-1">Tambahkan produk baru</p>
+          </div>
+        ) : (
+          filteredProducts.map((product) => (
+            <div key={product.id} className="neu-card-static p-4 flex items-center gap-4">
+              <div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] flex items-center justify-center text-2xl shrink-0 overflow-hidden" style={{ background: product.imageUrl ? 'transparent' : '#f5f0e8' }}>
+                {product.imageUrl ? <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" /> : (product.type === 'digital' ? '💾' : '📦')}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-black truncate">{product.name}</p>
+                  <span className={`neu-badge text-[10px] ${product.type === 'digital' ? 'bg-[#6CB4EE] text-white' : 'bg-neu-yellow text-[#1a1a1a]'}`}>
+                    {product.type === 'digital' ? <><Download className="w-3 h-3 inline mr-0.5" /> Digital</> : <><Package className="w-3 h-3 inline mr-0.5" /> Premium</>}
+                  </span>
+                  {product.badges?.map((pb: any) => (<span key={pb.badge.id} className="neu-badge text-white text-[10px]" style={{ background: pb.badge.color }}>{pb.badge.icon} {pb.badge.name}</span>))}
+                </div>
+                <p className="text-xs text-muted-foreground font-semibold">{product.category?.name || 'Tanpa kategori'} • {product.variants?.length || 0} varian</p>
+                {product.type === 'digital' && product.downloadUrl && (
+                  <p className="text-xs text-muted-foreground font-semibold truncate mt-0.5">
+                    <Download className="w-3 h-3 inline mr-1" />
+                    {product.downloadUrl.length > 50 ? product.downloadUrl.substring(0, 50) + '...' : product.downloadUrl}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button onClick={() => handleEdit(product)} className="p-2 hover:bg-neu-yellow rounded-lg transition-colors"><Pencil className="w-4 h-4" /></button>
+                <button onClick={() => handleDelete(product.id)} className="p-2 hover:bg-red-100 text-red-500 rounded-lg transition-colors"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ============= ORDERS TAB =============
+function OrdersTab() {
+  const { orders, fetchOrders, products } = useStore()
+  useEffect(() => { fetchOrders() }, [])
+
+  const handleUpdateStatus = async (id: string, status: string) => {
+    try {
+      await fetch(`/api/orders/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+      await fetchOrders()
+    } catch (error) {
+      console.error('Failed to update order:', error)
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <span className="neu-badge bg-neu-yellow text-[#1a1a1a]">⏳ Pending</span>
+      case 'paid':
+        return <span className="neu-badge bg-[#6CB4EE] text-white">💰 Dibayar</span>
+      case 'processing':
+        return <span className="neu-badge bg-neu-orange text-[#1a1a1a]">🔄 Diproses</span>
+      case 'success':
+        return <span className="neu-badge bg-neu-green text-[#1a1a1a]">✅ Sukses</span>
+      case 'cancelled':
+        return <span className="neu-badge bg-neu-red text-white">❌ Dibatalkan</span>
+      default:
+        return <span className="neu-badge bg-gray-200">{status}</span>
+    }
+  }
+
+  const getProductType = (productId: string) => {
+    const product = products.find((p) => p.id === productId)
+    return product?.type || 'premium'
+  }
+
+  const getProductDownloadUrl = (productId: string) => {
+    const product = products.find((p) => p.id === productId)
+    return product?.downloadUrl || null
+  }
+
+  return (
+    <div>
+      <div className="space-y-3">
+        {orders.length === 0 ? (
+          <div className="neu-card-static p-8 text-center"><p className="text-4xl mb-3">📭</p><p className="font-black text-lg">Belum Ada Pesanan</p></div>
+        ) : (
+          orders.map((order) => {
+            const productType = getProductType(order.productId)
+            const downloadUrl = getProductDownloadUrl(order.productId)
+
+            return (
+              <div key={order.id} className="neu-card-static p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {/* Transaction code and status */}
+                    <div className="flex items-center gap-2 flex-wrap mb-3">
+                      <span className="neu-badge bg-neu-cream font-mono">{order.transactionCode}</span>
+                      {getStatusBadge(order.status)}
+                      <span className={`neu-badge text-[10px] ${productType === 'digital' ? 'bg-[#6CB4EE] text-white' : 'bg-neu-yellow text-[#1a1a1a]'}`}>
+                        {productType === 'digital' ? <><Download className="w-3 h-3 inline mr-0.5" /> Digital</> : <><Package className="w-3 h-3 inline mr-0.5" /> Premium</>}
+                      </span>
+                    </div>
+
+                    {/* Order details */}
+                    <div className="space-y-1.5 text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold shrink-0">📦</span>
+                        <span className="truncate">{order.product?.name || 'Produk tidak ditemukan'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold shrink-0">🏷️</span>
+                        <span>{order.variant?.name || '-'} • {order.variant ? formatPrice(order.variant.price) : '-'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold shrink-0">👤</span>
+                        <span>{order.customerName}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold shrink-0">📱</span>
+                        <span>{order.customerPhone}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold shrink-0">💳</span>
+                        <span>{order.paymentMethod}</span>
+                      </div>
+                    </div>
+
+                    {/* Download link active indicator for digital products */}
+                    {productType === 'digital' && order.status === 'success' && (
+                      <div className="mt-3 p-2.5 bg-neu-green/20 border-2 border-neu-green rounded-lg">
+                        <p className="text-sm font-black text-neu-green flex items-center gap-2">
+                          ✅ Link download aktif
+                        </p>
+                        {downloadUrl && (
+                          <p className="text-xs font-semibold text-muted-foreground truncate mt-1">
+                            <Download className="w-3 h-3 inline mr-1" />{downloadUrl}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Status action buttons */}
+                  <div className="flex flex-col gap-2 shrink-0">
+                    {order.status === 'pending' && (
+                      <>
+                        <button onClick={() => handleUpdateStatus(order.id, 'processing')} className="neu-btn px-3 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
+                          🔄 Proses
+                        </button>
+                        <button onClick={() => handleUpdateStatus(order.id, 'cancelled')} className="neu-btn-pink px-3 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
+                          ❌ Batal
+                        </button>
+                      </>
+                    )}
+                    {order.status === 'processing' && (
+                      <>
+                        <button onClick={() => handleUpdateStatus(order.id, 'success')} className="neu-btn-green px-3 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
+                          ✅ Sukses
+                        </button>
+                        <button onClick={() => handleUpdateStatus(order.id, 'cancelled')} className="neu-btn-pink px-3 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
+                          ❌ Batal
+                        </button>
+                      </>
+                    )}
+                    {order.status === 'success' && (
+                      <div className="neu-badge bg-neu-green text-[#1a1a1a] px-3 py-2 text-xs flex items-center gap-1.5">
+                        <CheckCircle className="w-3.5 h-3.5" /> Sukses
+                      </div>
+                    )}
+                    {order.status === 'cancelled' && (
+                      <div className="neu-badge bg-neu-red text-white px-3 py-2 text-xs flex items-center gap-1.5">
+                        ❌ Dibatalkan
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
     </div>
   )
 }
@@ -901,100 +1290,6 @@ function PaymentMethodsTab() {
   )
 }
 
-// ============= PRODUCTS TAB =============
-function ProductsTab() {
-  const { products, fetchProducts, categories, badges, fetchCategories, fetchBadges } = useStore()
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [formData, setFormData] = useState({
-    name: '', description: '', usage: '', imageUrl: '', categoryId: '', selectedBadges: [] as string[],
-    variants: [{ name: '', duration: 1, price: 0 }],
-  })
-
-  useEffect(() => { fetchCategories(); fetchBadges() }, [])
-
-  const resetForm = () => {
-    setFormData({ name: '', description: '', usage: '', imageUrl: '', categoryId: '', selectedBadges: [], variants: [{ name: '', duration: 1, price: 0 }] })
-    setEditingId(null); setShowForm(false)
-  }
-
-  const handleEdit = (product: any) => {
-    setFormData({
-      name: product.name, description: product.description || '', usage: product.usage || '', imageUrl: product.imageUrl || '',
-      categoryId: product.categoryId || '', selectedBadges: product.badges?.map((pb: any) => pb.badge.id) || [],
-      variants: product.variants?.length ? product.variants.map((v: any) => ({ name: v.name, duration: v.duration, price: v.price })) : [{ name: '', duration: 1, price: 0 }],
-    })
-    setEditingId(product.id); setShowForm(true)
-  }
-
-  const handleSave = async () => {
-    if (!formData.name) return
-    try {
-      const url = editingId ? `/api/products/${editingId}` : '/api/products'
-      const res = await fetch(url, {
-        method: editingId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: formData.name, description: formData.description || null, usage: formData.usage || null, imageUrl: formData.imageUrl || null, categoryId: formData.categoryId || null, badges: formData.selectedBadges, variants: formData.variants.filter((v) => v.name) }),
-      })
-      if (res.ok) { await fetchProducts(); resetForm() }
-    } catch (error) { console.error('Failed to save product:', error) }
-  }
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Yakin ingin menghapus produk ini?')) return
-    try { await fetch(`/api/products/${id}`, { method: 'DELETE' }); await fetchProducts() } catch (error) { console.error('Failed to delete product:', error) }
-  }
-
-  const addVariant = () => setFormData({ ...formData, variants: [...formData.variants, { name: '', duration: 1, price: 0 }] })
-  const removeVariant = (index: number) => setFormData({ ...formData, variants: formData.variants.filter((_, i) => i !== index) })
-  const updateVariant = (index: number, field: string, value: any) => { const updated = [...formData.variants]; updated[index] = { ...updated[index], [field]: value }; setFormData({ ...formData, variants: updated }) }
-  const toggleBadge = (badgeId: string) => { const selected = formData.selectedBadges.includes(badgeId) ? formData.selectedBadges.filter((id) => id !== badgeId) : [...formData.selectedBadges, badgeId]; setFormData({ ...formData, selectedBadges: selected }) }
-
-  return (
-    <div>
-      <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-btn px-4 py-2.5 text-sm flex items-center gap-2 mb-5">
-        <Plus className="w-4 h-4" /> Tambah Produk
-      </button>
-      {showForm && (
-        <div className="neu-card-static p-5 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-black text-lg">{editingId ? '✏️ Edit Produk' : '➕ Tambah Produk'}</h3>
-            <button onClick={resetForm} className="p-1"><X className="w-5 h-5" /></button>
-          </div>
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><label className="text-sm font-black mb-1.5 block">Nama Produk *</label><input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="YouTube Premium" /></div>
-              <div><label className="text-sm font-black mb-1.5 block">Kategori</label><select value={formData.categoryId} onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold"><option value="">-- Pilih Kategori --</option>{categories.map((cat) => (<option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>))}</select></div>
-            </div>
-            <div><label className="text-sm font-black mb-1.5 block">Deskripsi</label><textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[80px] resize-y" placeholder="Deskripsi lengkap produk..." /></div>
-            <div><label className="text-sm font-black mb-1.5 block">Cara Penggunaan</label><textarea value={formData.usage} onChange={(e) => setFormData({ ...formData, usage: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[60px] resize-y" placeholder="Cara penggunaan produk..." /></div>
-            <div>
-              <label className="text-sm font-black mb-1.5 flex items-center gap-2"><ImageIcon className="w-4 h-4" /> Gambar Produk</label>
-              <div className="flex gap-3 items-start">
-                <div className="flex-1"><input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/image.png" /><p className="text-[10px] font-bold text-muted-foreground mt-1">Masukkan URL gambar atau upload file</p></div>
-                <label className="neu-btn px-3 py-2.5 text-xs flex items-center gap-2 cursor-pointer shrink-0"><Upload className="w-3.5 h-3.5" /> Upload<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const uploadForm = new FormData(); uploadForm.append('file', file); try { const res = await fetch('/api/upload', { method: 'POST', body: uploadForm }); if (res.ok) { const data = await res.json(); setFormData({ ...formData, imageUrl: data.url }) } else { alert('Gagal upload gambar') } } catch (error) { console.error('Upload error:', error); alert('Gagal upload gambar') } e.target.value = '' }} /></label>
-              </div>
-              {formData.imageUrl && (
-                <div className="mt-3 flex items-start gap-3">
-                  <div className="w-20 h-20 rounded-xl border-3 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-100"><img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} /></div>
-                  <div className="flex-1 min-w-0"><p className="text-xs font-bold text-muted-foreground truncate">{formData.imageUrl}</p><button onClick={() => setFormData({ ...formData, imageUrl: '' })} className="text-xs font-bold text-red-500 hover:underline mt-1">Hapus gambar</button></div>
-                </div>
-              )}
-            </div>
-            <div><label className="text-sm font-black mb-2 block">Badge Produk</label><div className="flex flex-wrap gap-2">{badges.map((badge) => (<button key={badge.id} onClick={() => toggleBadge(badge.id)} className={`neu-badge cursor-pointer transition-all ${formData.selectedBadges.includes(badge.id) ? 'opacity-100' : 'opacity-50'}`} style={{ background: badge.color, color: 'white' }}>{badge.icon} {badge.name} {formData.selectedBadges.includes(badge.id) && ' ✓'}</button>))}</div></div>
-            <div>
-              <div className="flex items-center justify-between mb-2"><label className="text-sm font-black">Varian Produk</label><button onClick={addVariant} className="neu-btn px-3 py-1 text-xs flex items-center gap-1"><Plus className="w-3 h-3" /> Tambah Varian</button></div>
-              <div className="space-y-3">{formData.variants.map((variant, index) => (<div key={index} className="flex gap-2 items-start"><div className="flex-1"><input type="text" value={variant.name} onChange={(e) => updateVariant(index, 'name', e.target.value)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="1 Bulan" /></div><div className="w-20"><input type="number" value={variant.duration} onChange={(e) => updateVariant(index, 'duration', parseInt(e.target.value) || 0)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="1" /></div><div className="w-36"><input type="number" value={variant.price || ''} onChange={(e) => updateVariant(index, 'price', parseInt(e.target.value) || 0)} className="neu-input w-full px-3 py-2 text-sm font-semibold" placeholder="25000" /></div>{formData.variants.length > 1 && (<button onClick={() => removeVariant(index)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button>)}</div>))}</div>
-              <div className="flex gap-4 mt-2 text-xs font-bold text-muted-foreground"><span className="flex-1">Nama Varian</span><span className="w-20">Durasi (bln)</span><span className="w-36">Harga (Rp)</span><span className="w-8"></span></div>
-            </div>
-            <div className="flex gap-3 pt-2"><button onClick={handleSave} className="neu-btn-green px-6 py-2.5 flex items-center gap-2"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button><button onClick={resetForm} className="neu-btn-outline px-6 py-2.5">Batal</button></div>
-          </div>
-        </div>
-      )}
-      <div className="space-y-3">{products.map((product) => (<div key={product.id} className="neu-card-static p-4 flex items-center gap-4"><div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] flex items-center justify-center text-2xl shrink-0 overflow-hidden" style={{ background: product.imageUrl ? 'transparent' : '#f5f0e8' }}>{product.imageUrl ? <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" /> : '📦'}</div><div className="flex-1 min-w-0"><div className="flex items-center gap-2 flex-wrap"><p className="font-black truncate">{product.name}</p>{product.badges?.map((pb: any) => (<span key={pb.badge.id} className="neu-badge text-white text-[10px]" style={{ background: pb.badge.color }}>{pb.badge.icon} {pb.badge.name}</span>))}</div><p className="text-xs text-muted-foreground font-semibold">{product.category?.name || 'Tanpa kategori'} • {product.variants?.length || 0} varian</p></div><div className="flex items-center gap-2 shrink-0"><button onClick={() => handleEdit(product)} className="p-2 hover:bg-neu-yellow rounded-lg transition-colors"><Pencil className="w-4 h-4" /></button><button onClick={() => handleDelete(product.id)} className="p-2 hover:bg-red-100 text-red-500 rounded-lg transition-colors"><Trash2 className="w-4 h-4" /></button></div></div>))}</div>
-    </div>
-  )
-}
-
 // ============= CATEGORIES TAB =============
 function CategoriesTab() {
   const { categories, fetchCategories } = useStore()
@@ -1032,48 +1327,6 @@ function BadgesTab() {
       <button onClick={() => { resetForm(); setShowForm(true) }} className="neu-btn px-4 py-2.5 text-sm flex items-center gap-2 mb-5"><Plus className="w-4 h-4" /> Tambah Badge</button>
       {showForm && (<div className="neu-card-static p-5 mb-6"><div className="flex items-center justify-between mb-4"><h3 className="font-black">{editingId ? '✏️ Edit Badge' : '➕ Tambah Badge'}</h3><button onClick={resetForm}><X className="w-5 h-5" /></button></div><div className="flex gap-3 items-end flex-wrap"><div className="w-16"><label className="text-sm font-black mb-1.5 block">Icon</label><input type="text" value={icon} onChange={(e) => setIcon(e.target.value)} className="neu-input w-full px-3 py-2.5 text-sm font-semibold text-center" placeholder="🔥" /></div><div className="flex-1 min-w-[150px]"><label className="text-sm font-black mb-1.5 block">Nama *</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="Populer" /></div><div className="w-32"><label className="text-sm font-black mb-1.5 block">Warna</label><div className="flex gap-2 items-center"><input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="w-10 h-10 border-3 border-[#1a1a1a] rounded-lg cursor-pointer" /><span className="text-xs font-bold">{color}</span></div></div><div className="flex gap-2"><button onClick={handleSave} className="neu-btn-green px-4 py-2.5 text-sm flex items-center gap-2"><Save className="w-4 h-4" />{editingId ? 'Update' : 'Simpan'}</button><button onClick={resetForm} className="neu-btn-outline px-4 py-2.5 text-sm">Batal</button></div></div></div>)}
       <div className="space-y-3">{badges.map((badge) => (<div key={badge.id} className="neu-card-static p-4 flex items-center justify-between"><span className="neu-badge text-white text-sm px-3 py-1" style={{ background: badge.color }}>{badge.icon} {badge.name}</span><div className="flex gap-2"><button onClick={() => handleEdit(badge)} className="p-2 hover:bg-neu-yellow rounded-lg transition-colors"><Pencil className="w-4 h-4" /></button><button onClick={() => handleDelete(badge.id)} className="p-2 hover:bg-red-100 text-red-500 rounded-lg transition-colors"><Trash2 className="w-4 h-4" /></button></div></div>))}</div>
-    </div>
-  )
-}
-
-// ============= ORDERS TAB =============
-function OrdersTab() {
-  const { orders, fetchOrders } = useStore()
-  useEffect(() => { fetchOrders() }, [])
-  const statusColors: Record<string, string> = { pending: 'bg-neu-yellow', paid: 'bg-neu-blue text-white', processing: 'bg-neu-orange', completed: 'bg-neu-green', cancelled: 'bg-neu-red text-white' }
-  const handleUpdateStatus = async (id: string, status: string) => { try { await fetch(`/api/orders/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }); await fetchOrders() } catch (error) { console.error('Failed to update order:', error) } }
-  return (
-    <div>
-      <div className="space-y-3">
-        {orders.length === 0 ? (
-          <div className="neu-card-static p-8 text-center"><p className="text-4xl mb-3">📭</p><p className="font-black text-lg">Belum Ada Pesanan</p></div>
-        ) : (
-          orders.map((order) => (
-            <div key={order.id} className="neu-card-static p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="neu-badge bg-neu-cream font-mono">{order.transactionCode}</span>
-                    <span className={`neu-badge ${statusColors[order.status] || 'bg-gray-200'}`}>{order.status.toUpperCase()}</span>
-                  </div>
-                  <div className="mt-2 space-y-1 text-sm">
-                    <p><span className="font-bold">👤</span> {order.customerName}</p>
-                    <p><span className="font-bold">📱</span> {order.customerPhone}</p>
-                    <p><span className="font-bold">📦</span> {order.product?.name || 'Produk tidak ditemukan'}</p>
-                    <p><span className="font-bold">🏷️</span> {order.variant?.name || '-'} • {order.variant ? formatPrice(order.variant.price) : '-'}</p>
-                    <p><span className="font-bold">💳</span> {order.paymentMethod}</p>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1 shrink-0">
-                  {order.status === 'pending' && (<><button onClick={() => handleUpdateStatus(order.id, 'paid')} className="neu-badge bg-neu-blue text-white cursor-pointer hover:opacity-80 text-[10px]">✅ Dibayar</button><button onClick={() => handleUpdateStatus(order.id, 'cancelled')} className="neu-badge bg-neu-red text-white cursor-pointer hover:opacity-80 text-[10px]">❌ Batal</button></>)}
-                  {order.status === 'paid' && (<button onClick={() => handleUpdateStatus(order.id, 'processing')} className="neu-badge bg-neu-orange cursor-pointer hover:opacity-80 text-[10px]">🔄 Proses</button>)}
-                  {order.status === 'processing' && (<button onClick={() => handleUpdateStatus(order.id, 'completed')} className="neu-badge bg-neu-green cursor-pointer hover:opacity-80 text-[10px]">✅ Selesai</button>)}
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
     </div>
   )
 }

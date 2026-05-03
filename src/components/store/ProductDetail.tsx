@@ -12,6 +12,8 @@ import {
   QrCode,
   Smartphone,
   Building2,
+  Download,
+  FileDigit,
 } from 'lucide-react'
 
 export default function ProductDetail() {
@@ -49,8 +51,9 @@ export default function ProductDetail() {
     )
   }
 
-  const color = getProductColor(product.name)
-  const icon = getProductIcon(product.name)
+  const isDigital = product.type === 'digital'
+  const color = isDigital ? '#6CB4EE' : getProductColor(product.name)
+  const icon = isDigital ? '💾' : getProductIcon(product.name)
   const selected = product.variants.find((v) => v.id === selectedVariant)
   const hasImage = product.imageUrl && product.imageUrl.trim() !== ''
 
@@ -78,6 +81,7 @@ export default function ProductDetail() {
         setOrderResult({ ...order, methodName })
 
         const waNumber = settings.whatsappNumber || '6281234567890'
+        const productTypeLabel = isDigital ? '📱 Produk Digital' : '⭐ Aplikasi Premium'
         const message = `🛒 *PESANAN BARU*
 
 📋 *Detail Pesanan:*
@@ -85,13 +89,14 @@ export default function ProductDetail() {
 👤 Nama: ${customerName}
 📱 WhatsApp: ${customerPhone}
 📦 Produk: ${product.name}
+🏷️ Tipe: ${productTypeLabel}
 🏷️ Varian: ${selected?.name}
 💰 Harga: ${formatPrice(selected?.price || 0)}
 💳 Pembayaran: ${methodName}
 🔑 Kode Transaksi: *${order.transactionCode}*
 ━━━━━━━━━━━━━━
 
-Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
+${isDigital ? '📥 Produk digital - link download akan diberikan setelah pembayaran dikonfirmasi.' : 'Mohon konfirmasi pesanan ini. Terima kasih! 🙏'}`
 
         window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`, '_blank')
       }
@@ -115,6 +120,20 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
             Pesanan Anda telah dibuat. Silakan lakukan pembayaran dan konfirmasi ke admin.
           </p>
 
+          {isDigital && (
+            <div className="bg-neu-blue/10 border-3 border-neu-blue rounded-xl p-4 mt-4 text-left">
+              <div className="flex items-start gap-2">
+                <FileDigit className="w-5 h-5 text-neu-blue shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-black text-sm text-neu-blue">Produk Digital</p>
+                  <p className="text-xs font-semibold text-muted-foreground mt-0.5">
+                    Link download akan tersedia setelah admin mengkonfirmasi pembayaran Anda. Cek status transaksi secara berkala.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Order summary with product image */}
           <div className="neu-card-static p-4 mt-6 text-left">
             <div className="flex items-start gap-4 mb-3">
@@ -129,6 +148,7 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
               <div className="min-w-0 flex-1">
                 <p className="font-black truncate">{product.name}</p>
                 <p className="text-sm font-bold text-muted-foreground">{selected?.name}</p>
+                {isDigital && <span className="neu-badge bg-neu-blue text-white text-[10px] mt-1"><Download className="w-3 h-3" /> Digital</span>}
               </div>
             </div>
             <div className="space-y-2 text-sm border-t-2 border-dashed border-gray-200 pt-3">
@@ -178,6 +198,14 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
               ) : (
                 <span className="text-7xl drop-shadow-lg">{icon}</span>
               )}
+              {/* Digital product badge overlay */}
+              {isDigital && (
+                <div className="absolute top-3 left-3 z-10">
+                  <span className="neu-badge bg-neu-blue text-white flex items-center gap-1">
+                    <Download className="w-3.5 h-3.5" /> Produk Digital
+                  </span>
+                </div>
+              )}
             </div>
             <div className="p-5">
               {product.badges?.length > 0 && (
@@ -188,9 +216,27 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
                 </div>
               )}
               <h2 className="text-2xl font-black">{product.name}</h2>
-              {product.category && <p className="text-sm font-bold text-muted-foreground mt-1">{product.category.icon} {product.category.name}</p>}
+              <div className="flex items-center gap-2 mt-1">
+                {product.category && <p className="text-sm font-bold text-muted-foreground">{product.category.icon} {product.category.name}</p>}
+                {isDigital && <span className="neu-badge bg-neu-blue text-white text-[10px]"><Download className="w-3 h-3" /> Digital</span>}
+              </div>
               {product.description && (<div className="mt-4"><h3 className="font-black text-sm mb-1">📋 Deskripsi</h3><p className="text-sm text-muted-foreground font-medium leading-relaxed">{product.description}</p></div>)}
               {product.usage && (<div className="mt-4"><h3 className="font-black text-sm mb-1">📝 Cara Penggunaan</h3><p className="text-sm text-muted-foreground font-medium leading-relaxed">{product.usage}</p></div>)}
+              
+              {/* Digital product info notice */}
+              {isDigital && (
+                <div className="mt-4 bg-neu-blue/10 border-2 border-neu-blue rounded-xl p-4">
+                  <div className="flex items-start gap-3">
+                    <FileDigit className="w-5 h-5 text-neu-blue shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-black text-sm">Produk Digital</p>
+                      <p className="text-xs text-muted-foreground font-semibold mt-1">
+                        Setelah checkout dan pembayaran dikonfirmasi admin, link download akan tersedia di halaman Cek Transaksi.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <div className="neu-card-static p-5 mt-5">
@@ -237,6 +283,7 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
                   <div className="flex-1 min-w-0">
                     <p className="font-black truncate">{product.name}</p>
                     <p className="text-sm font-bold text-muted-foreground">{selected.name}</p>
+                    {isDigital && <span className="neu-badge bg-neu-blue text-white text-[9px] mt-0.5"><Download className="w-2.5 h-2.5" /> Digital</span>}
                   </div>
                   <p className="text-xl font-black shrink-0">{formatPrice(selected.price)}</p>
                 </div>
@@ -379,7 +426,10 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
               <div className="flex items-start gap-2 bg-neu-cream border-2 border-[#1a1a1a] rounded-lg p-3">
                 <Shield className="w-4 h-4 shrink-0 mt-0.5" />
                 <p className="text-xs font-semibold text-muted-foreground">
-                  Setelah checkout, Anda akan diarahkan ke WhatsApp admin untuk konfirmasi pembayaran. Kode transaksi akan digenerate otomatis.
+                  {isDigital 
+                    ? 'Setelah checkout, Anda akan diarahkan ke WhatsApp admin untuk konfirmasi pembayaran. Link download akan tersedia setelah pembayaran dikonfirmasi.'
+                    : 'Setelah checkout, Anda akan diarahkan ke WhatsApp admin untuk konfirmasi pembayaran. Kode transaksi akan digenerate otomatis.'
+                  }
                 </p>
               </div>
             </div>
