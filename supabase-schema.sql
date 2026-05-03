@@ -4,14 +4,12 @@
 -- Compatible with: Supabase (PostgreSQL 15+)
 -- Idempotent:      All statements use IF NOT EXISTS / OR REPLACE
 -- Column naming:   snake_case (PostgreSQL convention)
+-- FIX:             All FK columns now use UUID type to match PK types
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
 -- 0. Extensions
 -- ---------------------------------------------------------------------------
--- gen_random_uuid() is built-in since PostgreSQL 13, but we keep the
--- uuid-ossp extension available for any legacy code that still calls
--- uuid_generate_v4().
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";   -- provides gen_random_uuid()
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";  -- legacy compatibility
 
@@ -179,20 +177,20 @@ CREATE TABLE IF NOT EXISTS public.products (
   image_url     TEXT,
   type          TEXT    NOT NULL DEFAULT 'premium',
   download_url  TEXT,
-  category_id   TEXT    REFERENCES public.categories(id) ON DELETE SET NULL,
+  category_id   UUID    REFERENCES public.categories(id) ON DELETE SET NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 COMMENT ON TABLE public.products IS
-  'Digital products available for purchase. category_id uses TEXT to maintain compatibility with migrated CUID values.';
+  'Digital products available for purchase. category_id references categories(id) as UUID.';
 
 -- ---------------------------------------------------------------------------
 -- 2j. product_badges  (depends on products, badges)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.product_badges (
-  product_id  TEXT NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-  badge_id    TEXT NOT NULL REFERENCES public.badges(id)   ON DELETE CASCADE,
+  product_id  UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  badge_id    UUID NOT NULL REFERENCES public.badges(id)   ON DELETE CASCADE,
   PRIMARY KEY (product_id, badge_id)
 );
 
@@ -207,7 +205,7 @@ CREATE TABLE IF NOT EXISTS public.variants (
   name        TEXT    NOT NULL,
   duration    INTEGER NOT NULL,            -- duration in days
   price       INTEGER NOT NULL,            -- price in smallest currency unit (e.g. IDR cents)
-  product_id  TEXT    NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  product_id  UUID    NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -216,7 +214,7 @@ COMMENT ON TABLE public.variants IS
   'Purchase variants per product (e.g. 30-day / 365-day subscription tiers). price is stored in the smallest currency unit.';
 
 -- ---------------------------------------------------------------------------
--- 2l. orders  (depends on users)
+-- 2l. orders  (depends on users, products, variants)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.orders (
   id               UUID    PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -225,10 +223,10 @@ CREATE TABLE IF NOT EXISTS public.orders (
   customer_email   TEXT,
   customer_phone   TEXT    NOT NULL,
   payment_method   TEXT    NOT NULL,
-  product_id       TEXT    NOT NULL,
-  variant_id       TEXT    NOT NULL,
+  product_id       UUID    NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  variant_id       UUID    NOT NULL REFERENCES public.variants(id) ON DELETE CASCADE,
   status           TEXT    NOT NULL DEFAULT 'pending',
-  user_id          TEXT    REFERENCES public.users(id) ON DELETE SET NULL,
+  user_id          UUID    REFERENCES public.users(id) ON DELETE SET NULL,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   account_email    TEXT,
@@ -249,8 +247,8 @@ CREATE TABLE IF NOT EXISTS public.account_stock (
   password    TEXT    NOT NULL,
   info        TEXT,
   is_used     BOOLEAN NOT NULL DEFAULT FALSE,
-  product_id  TEXT    NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-  order_id    TEXT    UNIQUE REFERENCES public.orders(id),
+  product_id  UUID    NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  order_id    UUID    UNIQUE REFERENCES public.orders(id),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
