@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  icon      String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Badge {
+  id        String        @id @default(cuid())
+  name      String
+  icon      String?
+  color     String        @default("#FF6B6B")
+  products  ProductBadge[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  usage       String?
+  imageUrl    String?
+  categoryId  String?
+  category    Category?     @relation(fields: [categoryId], references: [id])
+  badges      ProductBadge[]
+  variants    Variant[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model ProductBadge {
+  productId String
+  badgeId   String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  badge     Badge   @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([productId, badgeId])
+}
+
+model Variant {
+  id        String   @id @default(cuid())
+  name      String
+  duration  Int
+  price     Int
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  transactionCode String   @unique
+  customerName    String
+  customerPhone   String
+  paymentMethod   String
+  productId       String
+  variantId       String
+  status          String   @default("pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+model Admin {
+  id       String @id @default(cuid())
+  username String @unique
+  password String
+}

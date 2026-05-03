@@ -1,0 +1,142 @@
+'use client'
+
+import { useStore } from '@/lib/store'
+import { useState, useMemo, useEffect } from 'react'
+import ProductCard from './ProductCard'
+import { Search, Sparkles, TrendingUp, X } from 'lucide-react'
+
+export default function ProductList() {
+  const { products, categories, activeCategory, setActiveCategory, searchQuery, setSearchQuery, fetchCategories } = useStore()
+  const [showFilters, setShowFilters] = useState(false)
+
+  useEffect(() => {
+    fetchCategories()
+  }, [])
+
+  const filteredProducts = useMemo(() => {
+    let filtered = products
+
+    if (activeCategory) {
+      filtered = filtered.filter((p) => p.categoryId === activeCategory)
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      filtered = filtered.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q)
+      )
+    }
+
+    return filtered
+  }, [products, activeCategory, searchQuery])
+
+  // Separate featured and regular products
+  const featuredProducts = filteredProducts.filter((p) => p.badges?.length > 0)
+  const regularProducts = filteredProducts.filter((p) => !p.badges?.length)
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-6">
+      {/* Hero section */}
+      <div className="neu-card-static p-6 sm:p-8 mb-6 bg-gradient-to-br from-neu-yellow via-neu-cream to-neu-green relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-neu-pink/20 rounded-full -translate-y-1/2 translate-x-1/2" />
+        <div className="absolute bottom-0 left-0 w-24 h-24 bg-neu-blue/20 rounded-full translate-y-1/2 -translate-x-1/2" />
+        <div className="relative">
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-6 h-6 text-neu-pink" />
+            <span className="neu-badge bg-neu-pink text-white text-sm">NEW</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black leading-tight">
+            Akun Premium <span className="text-neu-pink">Terpercaya</span>
+          </h2>
+          <p className="text-sm sm:text-base font-semibold text-muted-foreground mt-2 max-w-md">
+            Dapatkan akses premium untuk aplikasi favoritmu dengan harga terjangkau. Aman, cepat, dan legal!
+          </p>
+        </div>
+      </div>
+
+      {/* Search bar */}
+      <div className="mb-6">
+        <div className="neu-input flex items-center gap-2 px-4 py-2.5">
+          <Search className="w-5 h-5 text-muted-foreground shrink-0" />
+          <input
+            type="text"
+            placeholder="Cari produk premium..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full outline-none bg-transparent font-semibold text-sm placeholder:text-muted-foreground"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} className="shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Category filters */}
+      {categories.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-6 custom-scrollbar">
+          <button
+            onClick={() => setActiveCategory(null)}
+            className={`shrink-0 px-4 py-2 text-sm font-bold ${
+              !activeCategory ? 'neu-tab-active' : 'neu-tab-inactive'
+            }`}
+          >
+            ✨ Semua
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(activeCategory === cat.id ? null : cat.id)}
+              className={`shrink-0 px-4 py-2 text-sm font-bold ${
+                activeCategory === cat.id ? 'neu-tab-active' : 'neu-tab-inactive'
+              }`}
+            >
+              {cat.icon} {cat.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Featured Products */}
+      {featuredProducts.length > 0 && !activeCategory && !searchQuery && (
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-4">
+            <TrendingUp className="w-5 h-5 text-neu-pink" />
+            <h3 className="text-lg font-black">Produk Unggulan</h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {featuredProducts.slice(0, 3).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* All Products */}
+      <div className="mb-4">
+        <h3 className="text-lg font-black mb-4">
+          {activeCategory || searchQuery ? 'Hasil Pencarian' : 'Semua Produk'}
+        </h3>
+      </div>
+
+      {filteredProducts.length === 0 ? (
+        <div className="neu-card-static p-12 text-center">
+          <p className="text-5xl mb-4">🔍</p>
+          <p className="text-xl font-black">Produk Tidak Ditemukan</p>
+          <p className="text-sm text-muted-foreground font-semibold mt-2">
+            Coba ubah kata kunci atau filter kategori
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {(activeCategory || searchQuery ? filteredProducts : [...regularProducts, ...featuredProducts.slice(3)]).map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

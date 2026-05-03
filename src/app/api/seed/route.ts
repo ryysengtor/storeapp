@@ -1,0 +1,192 @@
+import { NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+
+export async function POST() {
+  try {
+    // Clear existing data (in reverse dependency order)
+    await db.order.deleteMany()
+    await db.variant.deleteMany()
+    await db.productBadge.deleteMany()
+    await db.product.deleteMany()
+    await db.badge.deleteMany()
+    await db.category.deleteMany()
+    await db.setting.deleteMany()
+    await db.admin.deleteMany()
+
+    // Create categories
+    const streaming = await db.category.create({
+      data: { name: 'Streaming', icon: '📺' },
+    })
+    const design = await db.category.create({
+      data: { name: 'Design', icon: '🎨' },
+    })
+    const productivity = await db.category.create({
+      data: { name: 'Productivity', icon: '🚀' },
+    })
+
+    // Create badges
+    const populer = await db.badge.create({
+      data: { name: 'Populer', icon: '🔥', color: '#FF6B6B' },
+    })
+    const terlaris = await db.badge.create({
+      data: { name: 'Terlaris', icon: '⭐', color: '#FFD93D' },
+    })
+
+    // Create products with variants
+    const youtubePremium = await db.product.create({
+      data: {
+        name: 'YouTube Premium',
+        description: 'Nikmati YouTube tanpa iklan, background play, dan YouTube Music Premium.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/youtube.png',
+        categoryId: streaming.id,
+        badges: {
+          create: [{ badgeId: populer.id }, { badgeId: terlaris.id }],
+        },
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 25000 },
+            { name: '3 Bulan', duration: 3, price: 65000 },
+            { name: '1 Tahun', duration: 12, price: 230000 },
+          ],
+        },
+      },
+    })
+
+    const spotifyPremium = await db.product.create({
+      data: {
+        name: 'Spotify Premium',
+        description: 'Dengarkan musik tanpa iklan, download lagu, dan skip tanpa batas.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/spotify.png',
+        categoryId: streaming.id,
+        badges: {
+          create: [{ badgeId: populer.id }],
+        },
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 20000 },
+            { name: '3 Bulan', duration: 3, price: 55000 },
+            { name: '1 Tahun', duration: 12, price: 200000 },
+          ],
+        },
+      },
+    })
+
+    const canvaPro = await db.product.create({
+      data: {
+        name: 'Canva Pro',
+        description: 'Akses semua template premium, elemen, dan fitur desain profesional.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/canva.png',
+        categoryId: design.id,
+        badges: {
+          create: [{ badgeId: terlaris.id }],
+        },
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 30000 },
+            { name: '3 Bulan', duration: 3, price: 80000 },
+            { name: '1 Tahun', duration: 12, price: 280000 },
+          ],
+        },
+      },
+    })
+
+    const netflixPremium = await db.product.create({
+      data: {
+        name: 'Netflix Premium',
+        description: 'Streaming film dan serial terbaru dengan kualitas 4K Ultra HD.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/netflix.png',
+        categoryId: streaming.id,
+        badges: {
+          create: [{ badgeId: populer.id }],
+        },
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 45000 },
+            { name: '3 Bulan', duration: 3, price: 120000 },
+            { name: '1 Tahun', duration: 12, price: 430000 },
+          ],
+        },
+      },
+    })
+
+    const disneyHotstar = await db.product.create({
+      data: {
+        name: 'Disney+ Hotstar',
+        description: 'Tonton konten Disney, Marvel, Star Wars, dan banyak lagi.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/disney.png',
+        categoryId: streaming.id,
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 25000 },
+            { name: '1 Tahun', duration: 12, price: 200000 },
+          ],
+        },
+      },
+    })
+
+    const adobeCC = await db.product.create({
+      data: {
+        name: 'Adobe Creative Cloud',
+        description: 'Akses lengkap ke Photoshop, Illustrator, Premiere Pro, dan aplikasi Adobe lainnya.',
+        usage: 'Aktifkan melalui link yang dikirim setelah pembayaran.',
+        imageUrl: '/products/adobe.png',
+        categoryId: productivity.id,
+        badges: {
+          create: [{ badgeId: terlaris.id }],
+        },
+        variants: {
+          create: [
+            { name: '1 Bulan', duration: 1, price: 50000 },
+            { name: '1 Tahun', duration: 12, price: 450000 },
+          ],
+        },
+      },
+    })
+
+    // Create default settings
+    const defaultSettings = [
+      { key: 'siteName', value: 'Digital Store' },
+      { key: 'whatsappNumber', value: '6281234567890' },
+      { key: 'socialInstagram', value: '' },
+      { key: 'socialTwitter', value: '' },
+      { key: 'socialFacebook', value: '' },
+      { key: 'bannerUrl', value: '' },
+      { key: 'logoUrl', value: '' },
+      { key: 'qrisImageUrl', value: '' },
+    ]
+
+    for (const setting of defaultSettings) {
+      await db.setting.create({ data: setting })
+    }
+
+    // Create default admin
+    await db.admin.create({
+      data: {
+        username: 'admin',
+        password: 'admin123',
+      },
+    })
+
+    return NextResponse.json({
+      message: 'Database seeded successfully',
+      data: {
+        categories: 3,
+        badges: 2,
+        products: 6,
+        settings: defaultSettings.length,
+        admin: 1,
+      },
+    })
+  } catch (error) {
+    console.error('Failed to seed database:', error)
+    return NextResponse.json(
+      { error: 'Failed to seed database' },
+      { status: 500 }
+    )
+  }
+}

@@ -1,0 +1,235 @@
+import { create } from 'zustand'
+
+export type ViewType = 'store' | 'product-detail' | 'admin-login' | 'admin'
+
+interface Settings {
+  siteName: string
+  whatsappNumber: string
+  socialInstagram: string
+  socialTwitter: string
+  socialFacebook: string
+  bannerUrl: string
+  logoUrl: string
+  qrisImageUrl: string
+}
+
+interface Badge {
+  id: string
+  name: string
+  icon: string | null
+  color: string
+}
+
+interface Category {
+  id: string
+  name: string
+  icon: string | null
+}
+
+interface Variant {
+  id: string
+  name: string
+  duration: number
+  price: number
+}
+
+interface Product {
+  id: string
+  name: string
+  description: string | null
+  usage: string | null
+  imageUrl: string | null
+  categoryId: string | null
+  category: Category | null
+  badges: { badge: Badge }[]
+  variants: Variant[]
+  createdAt: string
+  updatedAt: string
+}
+
+interface Order {
+  id: string
+  transactionCode: string
+  customerName: string
+  customerPhone: string
+  paymentMethod: string
+  productId: string
+  variantId: string
+  status: string
+  createdAt: string
+  updatedAt: string
+  product?: { id: string; name: string; imageUrl: string | null }
+  variant?: { id: string; name: string; duration: number; price: number }
+}
+
+interface StoreState {
+  // View management
+  currentView: ViewType
+  setCurrentView: (view: ViewType) => void
+
+  // Selected product
+  selectedProductId: string | null
+  setSelectedProductId: (id: string | null) => void
+
+  // Products
+  products: Product[]
+  setProducts: (products: Product[]) => void
+  fetchProducts: () => Promise<void>
+
+  // Categories
+  categories: Category[]
+  setCategories: (categories: Category[]) => void
+  fetchCategories: () => Promise<void>
+
+  // Badges
+  badges: Badge[]
+  setBadges: (badges: Badge[]) => void
+  fetchBadges: () => Promise<void>
+
+  // Orders
+  orders: Order[]
+  setOrders: (orders: Order[]) => void
+  fetchOrders: () => Promise<void>
+
+  // Settings
+  settings: Settings
+  setSettings: (settings: Settings) => void
+  fetchSettings: () => Promise<void>
+
+  // Admin auth
+  adminToken: string | null
+  setAdminToken: (token: string | null) => void
+  isAdminAuthenticated: boolean
+
+  // Loading states
+  isLoading: boolean
+  setIsLoading: (loading: boolean) => void
+
+  // Active category filter
+  activeCategory: string | null
+  setActiveCategory: (category: string | null) => void
+
+  // Search
+  searchQuery: string
+  setSearchQuery: (query: string) => void
+}
+
+const defaultSettings: Settings = {
+  siteName: 'Digital Store',
+  whatsappNumber: '6281234567890',
+  socialInstagram: '',
+  socialTwitter: '',
+  socialFacebook: '',
+  bannerUrl: '',
+  logoUrl: '',
+  qrisImageUrl: '',
+}
+
+export const useStore = create<StoreState>((set, get) => ({
+  // View
+  currentView: 'store',
+  setCurrentView: (view) => set({ currentView: view }),
+
+  // Selected product
+  selectedProductId: null,
+  setSelectedProductId: (id) => set({ selectedProductId: id }),
+
+  // Products
+  products: [],
+  setProducts: (products) => set({ products }),
+  fetchProducts: async () => {
+    try {
+      const res = await fetch('/api/products')
+      if (res.ok) {
+        const data = await res.json()
+        set({ products: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch products:', error)
+    }
+  },
+
+  // Categories
+  categories: [],
+  setCategories: (categories) => set({ categories }),
+  fetchCategories: async () => {
+    try {
+      const res = await fetch('/api/categories')
+      if (res.ok) {
+        const data = await res.json()
+        set({ categories: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch categories:', error)
+    }
+  },
+
+  // Badges
+  badges: [],
+  setBadges: (badges) => set({ badges }),
+  fetchBadges: async () => {
+    try {
+      const res = await fetch('/api/badges')
+      if (res.ok) {
+        const data = await res.json()
+        set({ badges: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch badges:', error)
+    }
+  },
+
+  // Orders
+  orders: [],
+  setOrders: (orders) => set({ orders }),
+  fetchOrders: async () => {
+    try {
+      const res = await fetch('/api/orders')
+      if (res.ok) {
+        const data = await res.json()
+        set({ orders: data })
+      }
+    } catch (error) {
+      console.error('Failed to fetch orders:', error)
+    }
+  },
+
+  // Settings
+  settings: defaultSettings,
+  setSettings: (settings) => set({ settings }),
+  fetchSettings: async () => {
+    try {
+      const res = await fetch('/api/settings')
+      if (res.ok) {
+        const data = await res.json()
+        set({ settings: { ...defaultSettings, ...data } })
+      }
+    } catch (error) {
+      console.error('Failed to fetch settings:', error)
+    }
+  },
+
+  // Admin auth
+  adminToken: typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null,
+  setAdminToken: (token) => {
+    if (token) {
+      localStorage.setItem('adminToken', token)
+    } else {
+      localStorage.removeItem('adminToken')
+    }
+    set({ adminToken: token })
+  },
+  isAdminAuthenticated: false,
+
+  // Loading
+  isLoading: false,
+  setIsLoading: (loading) => set({ isLoading: loading }),
+
+  // Category filter
+  activeCategory: null,
+  setActiveCategory: (category) => set({ activeCategory: category }),
+
+  // Search
+  searchQuery: '',
+  setSearchQuery: (query) => set({ searchQuery: query }),
+}))

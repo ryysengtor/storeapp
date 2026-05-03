@@ -1,0 +1,279 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-neu-yellow: #FFE156;
+  --color-neu-pink: #FF6B9D;
+  --color-neu-green: #7CFF7C;
+  --color-neu-blue: #6CB4EE;
+  --color-neu-orange: #FFB347;
+  --color-neu-purple: #C89EFF;
+  --color-neu-red: #FF6B6B;
+  --color-neu-cream: #FFF8E7;
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: #FEF9EF;
+  --foreground: #1a1a1a;
+  --card: #FFFFFF;
+  --card-foreground: #1a1a1a;
+  --popover: #FFFFFF;
+  --popover-foreground: #1a1a1a;
+  --primary: #1a1a1a;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FFE156;
+  --secondary-foreground: #1a1a1a;
+  --muted: #f5f0e8;
+  --muted-foreground: #666666;
+  --accent: #FF6B9D;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FF6B6B;
+  --destructive-foreground: #FFFFFF;
+  --border: #1a1a1a;
+  --input: #f5f0e8;
+  --ring: #1a1a1a;
+  --chart-1: #FF6B9D;
+  --chart-2: #FFE156;
+  --chart-3: #7CFF7C;
+  --chart-4: #6CB4EE;
+  --chart-5: #C89EFF;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Neubrutalism utility classes */
+.neu-card {
+  background: white;
+  border: 3px solid #1a1a1a;
+  border-radius: 12px;
+  box-shadow: 5px 5px 0px 0px #1a1a1a;
+  transition: all 0.2s ease;
+}
+
+.neu-card:hover {
+  box-shadow: 7px 7px 0px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+}
+
+.neu-card-static {
+  background: white;
+  border: 3px solid #1a1a1a;
+  border-radius: 12px;
+  box-shadow: 5px 5px 0px 0px #1a1a1a;
+}
+
+.neu-btn {
+  background: #FFE156;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  font-weight: 700;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.neu-btn:hover {
+  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+}
+
+.neu-btn:active {
+  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  transform: translate(3px, 3px);
+}
+
+.neu-btn-pink {
+  background: #FF6B9D;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  font-weight: 700;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.neu-btn-pink:hover {
+  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+}
+
+.neu-btn-pink:active {
+  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  transform: translate(3px, 3px);
+}
+
+.neu-btn-green {
+  background: #7CFF7C;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  font-weight: 700;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.neu-btn-green:hover {
+  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+}
+
+.neu-btn-green:active {
+  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  transform: translate(3px, 3px);
+}
+
+.neu-btn-outline {
+  background: white;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  font-weight: 700;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.neu-btn-outline:hover {
+  background: #f5f0e8;
+  box-shadow: 6px 6px 0px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+}
+
+.neu-btn-outline:active {
+  box-shadow: 1px 1px 0px 0px #1a1a1a;
+  transform: translate(3px, 3px);
+}
+
+.neu-input {
+  background: white;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0px 0px #1a1a1a;
+  transition: all 0.15s ease;
+  outline: none;
+}
+
+.neu-input:focus {
+  box-shadow: 5px 5px 0px 0px #1a1a1a;
+  transform: translate(-1px, -1px);
+}
+
+.neu-badge {
+  border: 2px solid #1a1a1a;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Marquee animation */
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 20s linear infinite;
+}
+
+/* Scrollbar styling */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f5f0e8;
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #1a1a1a;
+  border-radius: 4px;
+  border: 2px solid #f5f0e8;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #333;
+}
+
+/* Tab active state */
+.neu-tab-active {
+  background: #FFE156;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+  font-weight: 700;
+}
+
+.neu-tab-inactive {
+  background: white;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 2px 2px 0px 0px #1a1a1a;
+  font-weight: 600;
+  opacity: 0.7;
+  transition: all 0.15s ease;
+}
+
+.neu-tab-inactive:hover {
+  opacity: 1;
+  box-shadow: 4px 4px 0px 0px #1a1a1a;
+}
+
+/* Product color themes */
+.product-youtube { background: #FF0000; }
+.product-spotify { background: #1DB954; }
+.product-canva { background: #7C4DFF; }
+.product-netflix { background: #E50914; }
+.product-disney { background: #113CCF; }
+.product-adobe { background: #FF0000; }
+.product-default { background: #FFE156; }
