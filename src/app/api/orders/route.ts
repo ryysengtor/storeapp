@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { sendTelegramNotification } from '@/lib/telegram'
 import crypto from 'crypto'
 
 function generateTransactionCode(): string {
@@ -118,6 +119,21 @@ export async function POST(request: Request) {
         },
       },
     })
+
+    // Send Telegram notification (fire and forget, don't block the response)
+    sendTelegramNotification({
+      customerName,
+      customerPhone,
+      username: order.user?.username || null,
+      productName: product.name,
+      productType: product.type === 'premium' ? 'Aplikasi Premium' : product.type === 'digital' ? 'Produk Digital' : product.type,
+      variantName: variant.name,
+      paymentMethod,
+      totalPrice: variant.price,
+      transactionCode,
+      status: 'pending',
+      timestamp: order.createdAt,
+    }).catch((err) => console.error('Telegram notification failed:', err))
 
     return NextResponse.json(order, { status: 201 })
   } catch (error) {

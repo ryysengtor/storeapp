@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { sendTelegramNotification } from '@/lib/telegram'
 
 export async function PUT(
   request: Request,
@@ -108,6 +109,36 @@ export async function PUT(
         },
       },
     })
+
+    // Send Telegram notification on status change (fire and forget)
+    if (status !== existing.status) {
+      // Fetch product and variant info for the notification
+      const product = await db.product.findUnique({
+        where: { id: existing.productId },
+        select: { id: true, name: true, type: true },
+      })
+      const variant = await db.variant.findUnique({
+        where: { id: existing.variantId },
+        select: { id: true, name: true, price: true },
+      })
+
+      if (product && variant) {
+        sendTelegramNotification({
+          customerName: existing.customerName,
+          customerPhone: existing.customerPhone,
+          username: order.user?.username || null,
+          productName: product.name,
+          productType: product.type === 'premium' ? 'Aplikasi Premium' : product.type === 'digital' ? 'Produk Digital' : product.type,
+          variantName: variant.name,
+          paymentMethod: existing.paymentMethod,
+          totalPrice: variant.price,
+          transactionCode: existing.transactionCode,
+          status,
+          timestamp: order.updatedAt,
+          previousStatus: existing.status,
+        }).catch((err) => console.error('Telegram notification failed:', err))
+      }
+    }
 
     const response: Record<string, unknown> = { ...order }
     if (warning) {

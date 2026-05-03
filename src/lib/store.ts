@@ -15,6 +15,8 @@ interface Settings {
   themePrimaryColor: string
   themeBackgroundColor: string
   themeAccentColor: string
+  telegramBotToken: string
+  telegramChatId: string
 }
 
 interface Badge {
@@ -195,6 +197,8 @@ const defaultSettings: Settings = {
   themePrimaryColor: '#FFE156',
   themeBackgroundColor: '#FFF8E7',
   themeAccentColor: '#FF6B9D',
+  telegramBotToken: '',
+  telegramChatId: '',
 }
 
 export const useStore = create<StoreState>((set, get) => ({

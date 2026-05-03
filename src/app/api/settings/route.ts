@@ -45,6 +45,8 @@ export async function PUT(request: Request) {
       'themePrimaryColor',
       'themeBackgroundColor',
       'themeAccentColor',
+      'telegramBotToken',
+      'telegramChatId',
     ]
 
     const updates = Object.entries(body).filter(([key]) => validKeys.includes(key))

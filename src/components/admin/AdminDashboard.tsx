@@ -45,6 +45,11 @@ import {
   Key,
   Info,
   UserCheck,
+  Send,
+  Bot,
+  Check,
+  Wifi,
+  WifiOff,
 } from 'lucide-react'
 
 function formatPrice(price: number): string {
@@ -69,6 +74,7 @@ type AdminTab =
   | 'settings'
   | 'account-stock'
   | 'users'
+  | 'telegram'
 
 interface AdminDashboardProps {
   onLogout: () => void
@@ -87,6 +93,7 @@ const sidebarItems: { id: AdminTab; label: string; icon: React.ElementType }[] =
   { id: 'settings', label: 'Pengaturan', icon: Settings },
   { id: 'account-stock', label: 'Stok Akun', icon: KeyRound },
   { id: 'users', label: 'Pengguna', icon: Users },
+  { id: 'telegram', label: 'Telegram', icon: Send },
 ]
 
 export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
@@ -212,6 +219,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
           {activeTab === 'settings' && <SettingsTab />}
           {activeTab === 'account-stock' && <AccountStockTab />}
           {activeTab === 'users' && <UsersTab />}
+          {activeTab === 'telegram' && <TelegramTab />}
         </main>
       </div>
     </div>
@@ -2080,6 +2088,333 @@ function UsersTab() {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ============= TELEGRAM TAB =============
+function TelegramTab() {
+  const { settings, fetchSettings } = useStore()
+  const [botToken, setBotToken] = useState('')
+  const [chatId, setChatId] = useState('')
+  const [isTesting, setIsTesting] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+  const [isConfigured, setIsConfigured] = useState(false)
+
+  useEffect(() => {
+    fetchSettings()
+  }, [])
+
+  useEffect(() => {
+    if (settings.telegramBotToken) {
+      setBotToken(settings.telegramBotToken)
+    }
+    if (settings.telegramChatId) {
+      setChatId(settings.telegramChatId)
+    }
+    setIsConfigured(!!settings.telegramBotToken && !!settings.telegramChatId)
+  }, [settings])
+
+  const handleSave = async () => {
+    setIsSaving(true)
+    setSaveSuccess(false)
+    setTestResult(null)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          telegramBotToken: botToken,
+          telegramChatId: chatId,
+        }),
+      })
+      if (res.ok) {
+        await fetchSettings()
+        setSaveSuccess(true)
+        setIsConfigured(!!botToken && !!chatId)
+        setTimeout(() => setSaveSuccess(false), 3000)
+      }
+    } catch (error) {
+      console.error('Failed to save Telegram settings:', error)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleTest = async () => {
+    if (!botToken || !chatId) {
+      setTestResult({ success: false, message: 'Bot Token dan Chat ID harus diisi terlebih dahulu' })
+      return
+    }
+    setIsTesting(true)
+    setTestResult(null)
+    try {
+      const res = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botToken, chatId, action: 'test' }),
+      })
+      const data = await res.json()
+      setTestResult(data)
+    } catch (error) {
+      setTestResult({ success: false, message: 'Gagal menghubungi server' })
+    } finally {
+      setIsTesting(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Status Card */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <div className="flex items-center gap-4 mb-4">
+          <div className={`w-14 h-14 rounded-xl flex items-center justify-center border-2 border-[#1a1a1a] ${isConfigured ? 'bg-neu-green' : 'bg-gray-100'}`}>
+            {isConfigured ? (
+              <Bot className="w-7 h-7 text-[#1a1a1a]" />
+            ) : (
+              <Bot className="w-7 h-7 text-gray-400" />
+            )}
+          </div>
+          <div>
+            <h3 className="text-lg font-black text-[#1a1a1a]">Telegram Bot Integration</h3>
+            <div className="flex items-center gap-2 mt-1">
+              {isConfigured ? (
+                <>
+                  <Wifi className="w-4 h-4 text-green-600" />
+                  <span className="text-sm font-bold text-green-600">Terhubung</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-4 h-4 text-gray-400" />
+                  <span className="text-sm font-bold text-gray-400">Belum dikonfigurasi</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <p className="text-sm text-gray-600 font-semibold">
+          Terima notifikasi real-time ke Telegram setiap kali ada transaksi baru atau perubahan status pesanan.
+        </p>
+      </div>
+
+      {/* Configuration Form */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-5 flex items-center gap-2">
+          <Key className="w-5 h-5" />
+          Konfigurasi Bot
+        </h3>
+
+        <div className="space-y-5">
+          {/* Bot Token */}
+          <div>
+            <label className="block text-sm font-black text-[#1a1a1a] mb-2">
+              Bot Token <span className="text-neu-red">*</span>
+            </label>
+            <input
+              type="password"
+              value={botToken}
+              onChange={(e) => setBotToken(e.target.value)}
+              className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none"
+              placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+            />
+            <p className="text-xs text-gray-500 mt-1.5 font-semibold">
+              Dapatkan token dari @BotFather di Telegram
+            </p>
+          </div>
+
+          {/* Chat ID */}
+          <div>
+            <label className="block text-sm font-black text-[#1a1a1a] mb-2">
+              Admin Chat ID <span className="text-neu-red">*</span>
+            </label>
+            <input
+              type="text"
+              value={chatId}
+              onChange={(e) => setChatId(e.target.value)}
+              className="w-full px-4 py-3 border-3 border-[#1a1a1a] rounded-xl text-sm font-semibold shadow-[3px_3px_0_0_#1a1a1a] focus:shadow-[5px_5px_0_0_#1a1a1a] focus:-translate-x-0.5 focus:-translate-y-0.5 transition-all outline-none"
+              placeholder="-1001234567890 atau 123456789"
+            />
+            <p className="text-xs text-gray-500 mt-1.5 font-semibold">
+              Gunakan @userinfobot untuk mendapatkan Chat ID Anda
+            </p>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-black transition-all border-3 border-[#1a1a1a] ${
+                isSaving
+                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
+                  : saveSuccess
+                  ? 'bg-neu-green text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                  : 'bg-neu-yellow text-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+              }`}
+            >
+              {isSaving ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                  Menyimpan...
+                </>
+              ) : saveSuccess ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  Tersimpan!
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  Simpan Pengaturan
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={handleTest}
+              disabled={isTesting || !botToken || !chatId}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-black transition-all border-3 border-[#1a1a1a] ${
+                isTesting || !botToken || !chatId
+                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-[2px_2px_0_0_#1a1a1a]'
+                  : 'bg-[#1a1a1a] text-white shadow-[4px_4px_0_0_#1a1a1a] hover:shadow-[5px_5px_0_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5'
+              }`}
+            >
+              {isTesting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Menguji...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" />
+                  Test Koneksi
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Test Result */}
+          {testResult && (
+            <div className={`p-4 rounded-xl border-3 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a] ${
+              testResult.success ? 'bg-neu-green/20' : 'bg-neu-red/20'
+            }`}>
+              <div className="flex items-center gap-2">
+                {testResult.success ? (
+                  <CheckCircle className="w-5 h-5 text-green-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+                )}
+                <span className={`text-sm font-bold ${testResult.success ? 'text-green-700' : 'text-red-700'}`}>
+                  {testResult.message}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* How to Setup Guide */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Info className="w-5 h-5" />
+          Cara Setup Telegram Bot
+        </h3>
+
+        <div className="space-y-4">
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">1</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Buat Bot di Telegram</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
+                Buka Telegram, cari <span className="font-black text-[#1a1a1a]">@BotFather</span>, kirim perintah <span className="font-black text-[#1a1a1a]">/newbot</span> dan ikuti instruksinya
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">2</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Salin Bot Token</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
+                Setelah bot dibuat, BotFather akan memberikan token. Salin dan tempel di kolom Bot Token di atas
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">3</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Dapatkan Chat ID</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
+                Cari <span className="font-black text-[#1a1a1a]">@userinfobot</span> di Telegram, kirim pesan apapun, dan salin Chat ID yang diberikan
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="w-8 h-8 bg-neu-yellow border-2 border-[#1a1a1a] rounded-lg flex items-center justify-center shrink-0 shadow-[2px_2px_0_0_#1a1a1a]">
+              <span className="text-sm font-black">4</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#1a1a1a]">Simpan &amp; Test</p>
+              <p className="text-xs text-gray-500 mt-0.5 font-semibold">
+                Simpan pengaturan, lalu klik &quot;Test Koneksi&quot; untuk memastikan bot berfungsi dengan benar
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Notification Preview */}
+      <div className="bg-white border-3 border-[#1a1a1a] rounded-xl p-6 shadow-[4px_4px_0_0_#1a1a1a]">
+        <h3 className="text-base font-black text-[#1a1a1a] mb-4 flex items-center gap-2">
+          <Smartphone className="w-5 h-5" />
+          Preview Notifikasi
+        </h3>
+
+        <div className="bg-[#1a1a1a] rounded-xl p-4 max-w-sm mx-auto">
+          <div className="bg-[#2a2a2a] rounded-lg p-3">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+                <Bot className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <p className="text-white text-xs font-bold">Store Bot</p>
+                <p className="text-gray-400 text-[10px]">just now</p>
+              </div>
+            </div>
+            <div className="bg-[#3a3a3a] rounded-lg p-3 text-xs text-gray-200 font-mono space-y-1">
+              <p className="text-yellow-400 font-bold">🟡 TRANSAKSI BARU 🟡</p>
+              <p>📋 Kode: <span className="text-blue-400">`TRX-ABC12345`</span></p>
+              <p>📊 Status: 🟡 <span className="text-yellow-400">`Pending`</span></p>
+              <p className="mt-1">👤 Customer:</p>
+              <p>&nbsp;&nbsp;Nama: Ahmad</p>
+              <p>&nbsp;&nbsp;Username: ahmad123</p>
+              <p>&nbsp;&nbsp;WhatsApp: 6281234567890</p>
+              <p className="mt-1">📦 Produk:</p>
+              <p>&nbsp;&nbsp;Nama: YouTube Premium</p>
+              <p>&nbsp;&nbsp;Kategori: 📱 Aplikasi Premium</p>
+              <p>&nbsp;&nbsp;Varian: 1 Bulan</p>
+              <p className="mt-1">💳 Pembayaran:</p>
+              <p>&nbsp;&nbsp;Metode: QRIS</p>
+              <p>&nbsp;&nbsp;Total: Rp 25.000</p>
+              <p className="mt-1">🕐 Waktu: 1 Jan 2025, 14:30</p>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-gray-500 text-center mt-3 font-semibold">
+          Contoh tampilan notifikasi yang akan dikirim ke Telegram
+        </p>
       </div>
     </div>
   )
