@@ -41,6 +41,8 @@ export default function ProductCard({ product }: { product: any }) {
     ? Math.min(...product.variants.map((v: any) => v.price))
     : 0
 
+  const hasImage = product.imageUrl && product.imageUrl.trim() !== ''
+
   return (
     <button
       onClick={() => {
@@ -50,18 +52,26 @@ export default function ProductCard({ product }: { product: any }) {
       className="w-full text-left"
     >
       <div className="neu-card overflow-hidden group">
-        {/* Square product visual */}
+        {/* Square product visual - 1:1 aspect ratio */}
         <div
-          className="relative aspect-square flex items-center justify-center border-b-3 border-[#1a1a1a]"
+          className="relative aspect-square flex items-center justify-center border-b-3 border-[#1a1a1a] overflow-hidden"
           style={{ background: color }}
         >
-          <span className="text-6xl sm:text-7xl drop-shadow-lg group-hover:scale-110 transition-transform duration-300">
-            {icon}
-          </span>
+          {hasImage ? (
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+            />
+          ) : (
+            <span className="text-6xl sm:text-7xl drop-shadow-lg group-hover:scale-110 transition-transform duration-300">
+              {icon}
+            </span>
+          )}
 
           {/* Badges - top right */}
           {product.badges?.length > 0 && (
-            <div className="absolute top-2 right-2 flex flex-col gap-1">
+            <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
               {product.badges.map((pb: any) => (
                 <span
                   key={pb.badge.id}
@@ -75,7 +85,7 @@ export default function ProductCard({ product }: { product: any }) {
           )}
 
           {/* Price tag - bottom left */}
-          <div className="absolute bottom-2 left-2">
+          <div className="absolute bottom-2 left-2 z-10">
             <span className="neu-badge bg-white text-[#1a1a1a] text-xs font-black">
               {formatPrice(minPrice)}
             </span>

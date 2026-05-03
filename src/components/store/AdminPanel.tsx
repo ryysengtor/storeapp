@@ -593,8 +593,63 @@ function ProductsTab() {
               <textarea value={formData.usage} onChange={(e) => setFormData({ ...formData, usage: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold min-h-[60px] resize-y" placeholder="Cara penggunaan produk..." />
             </div>
             <div>
-              <label className="text-sm font-black mb-1.5 block">URL Gambar</label>
-              <input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/image.png" />
+              <label className="text-sm font-black mb-1.5 flex items-center gap-2">
+                <ImageIcon className="w-4 h-4" /> Gambar Produk
+              </label>
+              <div className="flex gap-3 items-start">
+                <div className="flex-1">
+                  <input type="text" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} className="neu-input w-full px-4 py-2.5 text-sm font-semibold" placeholder="https://example.com/image.png" />
+                  <p className="text-[10px] font-bold text-muted-foreground mt-1">Masukkan URL gambar atau upload file</p>
+                </div>
+                <label className="neu-btn px-3 py-2.5 text-xs flex items-center gap-2 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const uploadForm = new FormData()
+                      uploadForm.append('file', file)
+                      try {
+                        const res = await fetch('/api/upload', {
+                          method: 'POST',
+                          body: uploadForm,
+                        })
+                        if (res.ok) {
+                          const data = await res.json()
+                          setFormData({ ...formData, imageUrl: data.url })
+                        } else {
+                          alert('Gagal upload gambar')
+                        }
+                      } catch (error) {
+                        console.error('Upload error:', error)
+                        alert('Gagal upload gambar')
+                      }
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+              </div>
+              {/* Image preview */}
+              {formData.imageUrl && (
+                <div className="mt-3 flex items-start gap-3">
+                  <div className="w-20 h-20 rounded-xl border-3 border-[#1a1a1a] overflow-hidden shrink-0 bg-gray-100">
+                    <img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-muted-foreground truncate">{formData.imageUrl}</p>
+                    <button
+                      onClick={() => setFormData({ ...formData, imageUrl: '' })}
+                      className="text-xs font-bold text-red-500 hover:underline mt-1"
+                    >
+                      Hapus gambar
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <label className="text-sm font-black mb-2 block">Badge Produk</label>
@@ -636,8 +691,8 @@ function ProductsTab() {
       <div className="space-y-3">
         {products.map((product) => (
           <div key={product.id} className="neu-card-static p-4 flex items-center gap-4">
-            <div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] flex items-center justify-center text-2xl shrink-0" style={{ background: '#f5f0e8' }}>
-              {product.imageUrl ? <img src={product.imageUrl} alt={product.name} className="w-8 h-8 object-contain" /> : '📦'}
+            <div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] flex items-center justify-center text-2xl shrink-0 overflow-hidden" style={{ background: product.imageUrl ? 'transparent' : '#f5f0e8' }}>
+              {product.imageUrl ? <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" /> : '📦'}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">

@@ -37,25 +37,6 @@ export default function ProductDetail() {
   const ewalletMethods = enabledMethods.filter((m) => m.type === 'ewallet')
   const bankMethods = enabledMethods.filter((m) => m.type === 'bank')
 
-  const getMethodIcon = (method: any) => {
-    if (method.type === 'qris') return <QrCode className="w-4 h-4" />
-    if (method.type === 'ewallet') return <Smartphone className="w-4 h-4" />
-    if (method.type === 'bank') return <Building2 className="w-4 h-4" />
-    return <CreditCard className="w-4 h-4" />
-  }
-
-  const getMethodLabel = (method: any) => {
-    if (method.type === 'qris') return 'QRIS'
-    if (method.type === 'bank') return `${method.name} - ${method.accountNo || ''}`
-    if (method.type === 'ewallet') return `${method.name}${method.accountNo ? ` - ${method.accountNo}` : ''}`
-    return method.name
-  }
-
-  const getSelectedMethodLabel = (methodId: string) => {
-    const method = enabledMethods.find((m) => m.id === methodId)
-    return method ? method.name : methodId
-  }
-
   if (!product) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-12 text-center">
@@ -71,6 +52,7 @@ export default function ProductDetail() {
   const color = getProductColor(product.name)
   const icon = getProductIcon(product.name)
   const selected = product.variants.find((v) => v.id === selectedVariant)
+  const hasImage = product.imageUrl && product.imageUrl.trim() !== ''
 
   const handleSubmit = async () => {
     if (!customerName || !customerPhone || !paymentMethod || !selectedVariant) return
@@ -132,15 +114,30 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
           <p className="text-muted-foreground font-semibold mt-2">
             Pesanan Anda telah dibuat. Silakan lakukan pembayaran dan konfirmasi ke admin.
           </p>
+
+          {/* Order summary with product image */}
           <div className="neu-card-static p-4 mt-6 text-left">
-            <div className="space-y-2 text-sm">
+            <div className="flex items-start gap-4 mb-3">
+              {/* Product image - 1:1 square */}
+              <div className="w-16 h-16 rounded-xl border-3 border-[#1a1a1a] shrink-0 overflow-hidden" style={{ background: color }}>
+                {hasImage ? (
+                  <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-2xl">{icon}</div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-black truncate">{product.name}</p>
+                <p className="text-sm font-bold text-muted-foreground">{selected?.name}</p>
+              </div>
+            </div>
+            <div className="space-y-2 text-sm border-t-2 border-dashed border-gray-200 pt-3">
               <div className="flex justify-between"><span className="font-bold text-muted-foreground">Kode Transaksi</span><span className="font-black text-neu-pink">{orderResult.transactionCode}</span></div>
-              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Produk</span><span className="font-bold">{product.name}</span></div>
-              <div className="flex justify-between"><span className="font-bold text-muted-foreground">Varian</span><span className="font-bold">{selected?.name}</span></div>
               <div className="flex justify-between"><span className="font-bold text-muted-foreground">Total</span><span className="font-black text-lg">{formatPrice(selected?.price || 0)}</span></div>
               <div className="flex justify-between"><span className="font-bold text-muted-foreground">Pembayaran</span><span className="font-bold">{orderResult.methodName}</span></div>
             </div>
           </div>
+
           <div className="flex flex-col gap-3 mt-6">
             <button
               onClick={() => {
@@ -170,8 +167,17 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
         {/* Left: Product info */}
         <div>
           <div className="neu-card-static overflow-hidden">
-            <div className="h-40 sm:h-48 flex items-center justify-center border-b-3 border-[#1a1a1a]" style={{ background: color }}>
-              <span className="text-7xl drop-shadow-lg">{icon}</span>
+            {/* Product image - 1:1 square format */}
+            <div className="relative aspect-square flex items-center justify-center border-b-3 border-[#1a1a1a] overflow-hidden" style={{ background: color }}>
+              {hasImage ? (
+                <img
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-7xl drop-shadow-lg">{icon}</span>
+              )}
             </div>
             <div className="p-5">
               {product.badges?.length > 0 && (
@@ -218,10 +224,21 @@ Mohon konfirmasi pesanan ini. Terima kasih! 🙏`
 
             {selected && (
               <div className="bg-neu-yellow border-3 border-[#1a1a1a] rounded-xl p-4 mb-5 shadow-[3px_3px_0_0_#1a1a1a]">
-                <p className="text-xs font-bold text-muted-foreground mb-1">Ringkasan</p>
-                <div className="flex items-center justify-between">
-                  <div><p className="font-black">{product.name}</p><p className="text-sm font-bold text-muted-foreground">{selected.name}</p></div>
-                  <p className="text-xl font-black">{formatPrice(selected.price)}</p>
+                <p className="text-xs font-bold text-muted-foreground mb-2">Ringkasan Pesanan</p>
+                <div className="flex items-center gap-3">
+                  {/* Product image in checkout summary - 1:1 square */}
+                  <div className="w-14 h-14 rounded-xl border-3 border-[#1a1a1a] shrink-0 overflow-hidden" style={{ background: color }}>
+                    {hasImage ? (
+                      <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-2xl">{icon}</div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-black truncate">{product.name}</p>
+                    <p className="text-sm font-bold text-muted-foreground">{selected.name}</p>
+                  </div>
+                  <p className="text-xl font-black shrink-0">{formatPrice(selected.price)}</p>
                 </div>
               </div>
             )}
